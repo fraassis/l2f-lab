@@ -97,7 +97,7 @@ export class RpgScene extends Phaser.Scene {
     this.cfg.collectedSubs = collectedSubs;
 
     const gateOpen = animalAwake || collectedSubs.length > 0;
-    if (this.scene.isActive()) {
+    if (this.scene?.isActive()) {
       this.grid = buildWorldMap(bridgeOpen, gateOpen);
       if (gateOpen && this.gateSprite) {
         this.gateSprite.destroy();
@@ -111,7 +111,7 @@ export class RpgScene extends Phaser.Scene {
       });
     }
 
-    if (!prevBridge && bridgeOpen && this.scene.isActive()) {
+    if (!prevBridge && bridgeOpen && this.scene?.isActive()) {
       this.spawnBridgeSprites();
     }
 
@@ -125,7 +125,7 @@ export class RpgScene extends Phaser.Scene {
 
   public updateRemotePlayer(data: RemotePlayerState | null): void {
     this.remoteTarget = data;
-    if (!this.scene.isActive()) return;
+    if (!this.scene?.isActive()) return;
 
     if (!data) {
       this.remoteSprite?.setVisible(false);
@@ -159,7 +159,7 @@ export class RpgScene extends Phaser.Scene {
   }
 
   public showEmote(target: 'local' | 'remote', emoji: string): void {
-    if (!this.scene.isActive()) return;
+    if (!this.scene?.isActive()) return;
     const sp = target === 'local' ? this.player : this.remoteSprite;
     if (!sp || !sp.visible) return;
     const txt = this.add.text(sp.x, sp.y - 18, emoji, { fontSize: '14px' }).setOrigin(0.5).setDepth(990);
