@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { AnimalDef, CHAPTERS, ChapterDef } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
+import { startAmbientMusic, stopAmbientMusic } from '../lib/sound';
 import { AvatarConfig } from '../types';
 import { RpgDialogBox } from './RpgDialogBox';
 import { VirtualJoystick } from './VirtualJoystick';
@@ -35,11 +36,39 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   onSelectChapter,
   onSavePoint,
 }) => {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<RpgScene | null>(null);
 
   const [nearby, setNearby] = useState<RpgInteractEvent | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [showTouchPad, setShowTouchPad] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+  );
+  const [musicOn, setMusicOn] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (musicOn) startAmbientMusic();
+    else stopAmbientMusic();
+    return () => stopAmbientMusic();
+  }, [musicOn]);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  function toggleFullscreen() {
+    const el = shellRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
 
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
@@ -162,21 +191,43 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   }
 
   return (
-    <div className="rpg-shell">
+    <div ref={shellRef} className="rpg-shell">
       <div className="rpg-topbar-hint">
         <span className="mono-tag">{nextHint}</span>
-        <span className="mono-tag">
-          {animalAwake ? `${animal.icon} ${robotName} SEGUINDO VOCÊ` : `${animal.icon} ${robotName} COM FAÍSCAS`} · {bridgeOpen ? 'PONTE ABERTA' : 'PONTE TRAVADA'}
-        </span>
+        <div className="rpg-quick-tools">
+          <button
+            type="button"
+            className={`btn ${musicOn ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setMusicOn((m) => !m)}
+          >
+            {musicOn ? '🎵 Música: ON' : '🎵 Música'}
+          </button>
+          <button
+            type="button"
+            className={`btn ${showTouchPad ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setShowTouchPad((s) => !s)}
+          >
+            {showTouchPad ? '🕹️ Controle: ON' : '🕹️ Controle'}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={toggleFullscreen}>
+            {isFullscreen ? '🗗 Sair Tela Cheia' : '⛶ Tela Cheia'}
+          </button>
+        </div>
       </div>
 
       <div className="rpg-stage-wrap">
         <div ref={containerRef} className="phaser-mount" />
       </div>
 
-      {/* Controles RPG (Joystick Tátil para Celular/Tablet + Teclado no Notebook) */}
+      {/* Controles RPG (Joystick Tátil Inteligente + Botão A) */}
       <div className="rpg-controls-bar">
-        <VirtualJoystick onMove={setDir} />
+        {showTouchPad ? (
+          <VirtualJoystick onMove={setDir} />
+        ) : (
+          <span className="muted-hint">
+            Use WASD / Setas para andar e Espaço para interagir (ou ative 🕹️ Controle).
+          </span>
+        )}
 
         <button
           type="button"

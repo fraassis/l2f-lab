@@ -811,6 +811,28 @@ body {
   background: var(--accent);
 }
 
+.rpg-quick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rpg-shell:fullscreen {
+  background: #0A0D12;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+}
+
+.rpg-shell:fullscreen .rpg-stage-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 @media (max-width: 900px) {
   .adventure-layout,
   .badges-row,
