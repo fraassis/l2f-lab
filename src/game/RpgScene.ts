@@ -27,10 +27,12 @@ interface WorldObject {
   sprite?: Phaser.GameObjects.Sprite;
 }
 
+const SL_BASE = '/assets/Sprout%20Lands%20-%20Sprites%20-%20Basic%20pack';
+
 export class RpgScene extends Phaser.Scene {
   private cfg: RpgSceneConfig;
   private grid: TileId[][] = [];
-  private bridgeTiles: Phaser.GameObjects.Image[] = [];
+  private bridgeSprites: Phaser.GameObjects.Sprite[] = [];
   private player!: Phaser.GameObjects.Sprite;
   private follower!: Phaser.GameObjects.Sprite;
   private trail: { x: number; y: number }[] = [];
@@ -41,7 +43,6 @@ export class RpgScene extends Phaser.Scene {
   private currentNearby: RpgInteractEvent | null = null;
   private alertIcon!: Phaser.GameObjects.Sprite;
   private sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
-  private walkTick = 0;
   private facing: AvatarDir = 'down';
 
   constructor(cfg: RpgSceneConfig) {
@@ -66,81 +67,176 @@ export class RpgScene extends Phaser.Scene {
 
     if (!prevBridge && bridgeOpen && this.scene.isActive()) {
       this.grid = buildWorldMap(true);
-      this.bridgeTiles.forEach((t) => t.destroy());
-      this.bridgeTiles = [];
-      const bridgeCoords: [number, number][] = [
-        [11, 19], [11, 20], [12, 19], [12, 20],
-      ];
-      bridgeCoords.forEach(([r, c]) => {
-        const img = this.add.image(c * TILE_SIZE + 16, r * TILE_SIZE + 16, 'tile_bridge');
-        img.setDepth(1);
-        this.bridgeTiles.push(img);
-      });
+      this.spawnBridgeSprites();
     }
 
     if (this.follower) {
-      this.follower.setAlpha(animalAwake ? 1 : 0.72);
+      this.follower.setAlpha(animalAwake ? 1 : 0.78);
     }
     if (this.sparkEmitter) {
       this.sparkEmitter.emitting = !animalAwake;
     }
   }
 
+  preload(): void {
+    this.load.spritesheet('sl_hero', `${SL_BASE}/Characters/Basic%20Charakter%20Spritesheet.png`, {
+      frameWidth: 48,
+      frameHeight: 48,
+    });
+    this.load.spritesheet('sl_water', `${SL_BASE}/Tilesets/Water.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_grass', `${SL_BASE}/Tilesets/Grass.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_dirt', `${SL_BASE}/Tilesets/Tilled_Dirt.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_walls', `${SL_BASE}/Tilesets/Wooden_House_Walls_Tilset.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_chest', `${SL_BASE}/Objects/Chest.png`, {
+      frameWidth: 48,
+      frameHeight: 48,
+    });
+    this.load.spritesheet('sl_bridge', `${SL_BASE}/Objects/Wood_Bridge.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_biom', `${SL_BASE}/Objects/Basic_Grass_Biom_things.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+    this.load.spritesheet('sl_chicken', `${SL_BASE}/Characters/Free%20Chicken%20Sprites.png`, {
+      frameWidth: 16,
+      frameHeight: 16,
+    });
+  }
+
+  private spawnBridgeSprites(): void {
+    this.bridgeSprites.forEach((s) => s.destroy());
+    this.bridgeSprites = [];
+    const bridgeCoords: [number, number][] = [
+      [11, 19], [11, 20], [12, 19], [12, 20],
+    ];
+    bridgeCoords.forEach(([r, c]) => {
+      const sp = this.add.sprite(c * TILE_SIZE + 8, r * TILE_SIZE + 8, 'sl_bridge', 1).setDepth(2);
+      this.bridgeSprites.push(sp);
+    });
+  }
+
+  private ensureAnimations(): void {
+    if (!this.anims.exists('sl_water_anim')) {
+      this.anims.create({
+        key: 'sl_water_anim',
+        frames: this.anims.generateFrameNumbers('sl_water', { start: 0, end: 3 }),
+        frameRate: 4,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists('sl_chicken_anim')) {
+      this.anims.create({
+        key: 'sl_chicken_anim',
+        frames: this.anims.generateFrameNumbers('sl_chicken', { start: 0, end: 3 }),
+        frameRate: 4,
+        repeat: -1,
+      });
+    }
+
+    const dirs: { key: AvatarDir; start: number }[] = [
+      { key: 'down', start: 0 },
+      { key: 'up', start: 4 },
+      { key: 'left', start: 8 },
+      { key: 'right', start: 12 },
+    ];
+
+    dirs.forEach((d) => {
+      const animKey = `hero_walk_${d.key}`;
+      if (!this.anims.exists(animKey)) {
+        this.anims.create({
+          key: animKey,
+          frames: this.anims.generateFrameNumbers('sl_hero', { start: d.start, end: d.start + 3 }),
+          frameRate: 8,
+          repeat: -1,
+        });
+      }
+    });
+  }
+
   create(): void {
     registerPixelTextures(this, this.cfg.robotColor, this.cfg.animalType, this.cfg.avatar);
+    this.ensureAnimations();
 
     this.grid = buildWorldMap(this.cfg.bridgeOpen);
-    const tileKeyMap: Record<TileId, string> = {
-      0: 'tile_grass',
-      1: 'tile_path',
-      2: 'tile_water',
-      3: 'tile_tree',
-      4: 'tile_wall',
-      5: 'tile_floor',
-      6: 'tile_bridge',
-    };
 
+    // Grass.png e 11x7 (11 colunas). Linha 1 col 1 = frame 12 (grama base), linha 5 = flores/detalhes
+    // Tilled_Dirt.png e 11x7. Frame 12 = terra base
+    // Wooden_House_Walls_Tilset.png e 5x3. Frame 6 = parede madeira, Frame 1 = piso/topo
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
         const tid = this.grid[r][c];
-        const x = c * TILE_SIZE + 16;
-        const y = r * TILE_SIZE + 16;
-        if (tid === 3) {
-          this.add.image(x, y, 'tile_grass').setDepth(0);
-          this.add.image(x, y, 'tile_tree').setDepth(2);
-        } else if (tid === 6) {
-          this.add.image(x, y, 'tile_water').setDepth(0);
-          const br = this.add.image(x, y, 'tile_bridge').setDepth(1);
-          this.bridgeTiles.push(br);
+        const x = c * TILE_SIZE + 8;
+        const y = r * TILE_SIZE + 8;
+
+        if (tid === 2 || tid === 6) {
+          const water = this.add.sprite(x, y, 'sl_water', 0).setDepth(0);
+          water.play('sl_water_anim');
+        } else if (tid === 1) {
+          this.add.image(x, y, 'sl_dirt', 12).setDepth(0);
+        } else if (tid === 4) {
+          this.add.image(x, y, 'sl_walls', 6).setDepth(y);
+        } else if (tid === 5) {
+          this.add.image(x, y, 'sl_walls', 1).setDepth(0);
         } else {
-          this.add.image(x, y, tileKeyMap[tid]).setDepth(0);
+          const decorRoll = (r * 7 + c * 13) % 19;
+          const grassFrame = decorRoll === 0 ? 55 : decorRoll === 1 ? 56 : decorRoll === 2 ? 60 : 12;
+          this.add.image(x, y, 'sl_grass', grassFrame).setDepth(0);
+
+          if (tid === 3) {
+            // Arvore do Sprout Lands (Basic_Grass_Biom_things e 9x5)
+            this.add.image(x, y - 6, 'sl_biom', 0).setDepth(y);
+          }
         }
       }
     }
 
+    if (this.cfg.bridgeOpen) {
+      this.spawnBridgeSprites();
+    }
+
+    // Galinha animada passeando perto da clareira para dar vida ao mapa
+    const chicken = this.add.sprite(15 * TILE_SIZE + 8, 8 * TILE_SIZE + 8, 'sl_chicken', 0).setDepth(136);
+    chicken.play('sl_chicken_anim');
+
     // Objetos e NPCs do mundo RPG
-    const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string }[] = [
-      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master' },
-      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save' },
-      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'obj_chest' },
-      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal' },
-      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal' },
-      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'obj_chest' },
+    const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string; frame?: number; scale?: number }[] = [
+      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master', scale: 0.55 },
+      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save', scale: 0.55 },
+      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'sl_chest', frame: this.cfg.animalAwake ? 4 : 0, scale: 0.75 },
+      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal', scale: 0.55 },
+      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal', scale: 0.55 },
+      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'sl_chest', frame: 0, scale: 0.75 },
     ];
 
     this.interactables = defs.map((d) => {
-      const sp = this.add.sprite(d.col * TILE_SIZE + 16, d.row * TILE_SIZE + 16, d.tex).setDepth(3);
+      const sp = this.add.sprite(d.col * TILE_SIZE + 8, d.row * TILE_SIZE + 8, d.tex, d.frame ?? 0);
+      sp.setDepth(d.row * TILE_SIZE + 8);
+      if (d.scale) sp.setScale(d.scale);
       if (d.id === 'save_point') {
         this.tweens.add({ targets: sp, alpha: 0.65, duration: 700, yoyo: true, repeat: -1 });
       }
       return { id: d.id, label: d.label, col: d.col, row: d.row, sprite: sp };
     });
 
-    // Animal Robotico na clareira (ou seguindo o jogador se ja acordado)
-    const botStartX = 13 * TILE_SIZE + 16;
-    const botStartY = 5 * TILE_SIZE + 16;
-    this.follower = this.add.sprite(botStartX, botStartY, 'animal_bot').setDepth(4);
-    this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.72);
+    // Animal Robotico na clareira
+    const botStartX = 13 * TILE_SIZE + 8;
+    const botStartY = 5 * TILE_SIZE + 8;
+    this.follower = this.add.sprite(botStartX, botStartY, 'animal_bot').setScale(0.6).setDepth(botStartY);
+    this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.78);
     this.interactables.push({
       id: 'animal_bot',
       label: 'Examinar Animal Robótico',
@@ -149,33 +245,34 @@ export class RpgScene extends Phaser.Scene {
       sprite: this.follower,
     });
 
-    // Jogador inicia na Oficina
-    this.player = this.add.sprite(5 * TILE_SIZE + 16, 7 * TILE_SIZE + 16, 'hero_down_0').setDepth(500);
+    // Jogador com spritesheet Sprout Lands (4 direcoes reais!)
+    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'sl_hero', 0).setDepth(500);
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     // Particulas de faisca no animal robotico enquanto desativado
     this.sparkEmitter = this.add.particles(botStartX, botStartY, 'fx_spark', {
-      speed: { min: 18, max: 45 },
-      lifespan: 450,
-      scale: { start: 1.4, end: 0 },
+      speed: { min: 10, max: 28 },
+      lifespan: 420,
+      scale: { start: 0.9, end: 0 },
       tint: [0xfde047, 0x38bdf8],
       frequency: 260,
       emitting: !this.cfg.animalAwake,
     }).setDepth(900);
 
     // Balao flutuante (!) sobre objeto proximo
-    this.alertIcon = this.add.sprite(0, 0, 'ui_alert').setDepth(950).setVisible(false);
+    this.alertIcon = this.add.sprite(0, 0, 'ui_alert').setScale(0.55).setDepth(950).setVisible(false);
     this.tweens.add({
       targets: this.alertIcon,
-      y: '+=5',
+      y: '+=3',
       duration: 380,
       yoyo: true,
       repeat: -1,
     });
 
-    // Camera seguindo o jogador suavemente
+    // Camera zoom 2x para pixel art nitida estilo SNES!
+    this.cameras.main.setZoom(2);
     this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
@@ -193,7 +290,7 @@ export class RpgScene extends Phaser.Scene {
   }
 
   private canWalkTo(nx: number, ny: number): boolean {
-    const margin = 10;
+    const margin = 5;
     const points = [
       [nx - margin, ny - margin],
       [nx + margin, ny - margin],
@@ -222,7 +319,7 @@ export class RpgScene extends Phaser.Scene {
       else if (this.cursors.down.isDown || this.wasd?.s.isDown) vy = 1;
     }
 
-    const speed = (155 * delta) / 1000;
+    const speed = (82 * delta) / 1000;
     let moved = false;
 
     if (Math.abs(vx) > Math.abs(vy)) {
@@ -250,13 +347,13 @@ export class RpgScene extends Phaser.Scene {
     }
 
     if (moved) {
-      this.walkTick += delta;
-      const frame = Math.floor(this.walkTick / 160) % 2;
-      this.player.setTexture(`hero_${this.facing}_${frame}`);
+      this.player.play(`hero_walk_${this.facing}`, true);
       this.trail.unshift({ x: this.player.x, y: this.player.y });
       if (this.trail.length > 22) this.trail.pop();
     } else {
-      this.player.setTexture(`hero_${this.facing}_0`);
+      this.player.anims.stop();
+      const idleMap: Record<AvatarDir, number> = { down: 0, up: 4, left: 8, right: 12 };
+      this.player.setFrame(idleMap[this.facing]);
     }
 
     // Seguidor (Chrono Trigger style!) quando acordado
@@ -271,7 +368,6 @@ export class RpgScene extends Phaser.Scene {
       }
     }
 
-    // Y-sort simples de profundidade
     this.player.setDepth(this.player.y);
     if (this.follower) this.follower.setDepth(this.follower.y);
 
@@ -280,9 +376,9 @@ export class RpgScene extends Phaser.Scene {
     let foundPos: { x: number; y: number } | null = null;
     for (const obj of this.interactables) {
       if (obj.id === 'animal_bot' && this.cfg.animalAwake) continue;
-      const ox = obj.col * TILE_SIZE + 16;
-      const oy = obj.row * TILE_SIZE + 16;
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, ox, oy) < 42) {
+      const ox = obj.col * TILE_SIZE + 8;
+      const oy = obj.row * TILE_SIZE + 8;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, ox, oy) < 24) {
         found = { id: obj.id, label: obj.label };
         foundPos = { x: ox, y: oy };
         break;
@@ -290,7 +386,7 @@ export class RpgScene extends Phaser.Scene {
     }
 
     if (foundPos && this.alertIcon) {
-      this.alertIcon.setPosition(foundPos.x, foundPos.y - 26).setVisible(true);
+      this.alertIcon.setPosition(foundPos.x, foundPos.y - 16).setVisible(true);
     } else if (this.alertIcon) {
       this.alertIcon.setVisible(false);
     }
