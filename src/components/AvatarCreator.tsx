@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ANIMALS, ROBOT_COLORS } from '../data/story';
-import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawAvatarFrame } from '../game/avatarPainter';
+import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawAvatarFrameHD } from '../game/avatarPainter';
 import { AnimalType, AvatarConfig, HairStyle, HatStyle } from '../types';
 
 interface AvatarCreatorProps {
@@ -49,20 +49,21 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
   const previewRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    let frame: 0 | 1 = 0;
+    let idx = 0;
+    const seq: (0 | 1 | 2)[] = [0, 1, 0, 2];
     const render = () => {
       const canvas = previewRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
-      drawAvatarFrame(ctx, avatar, frame, 10);
+      drawAvatarFrameHD(ctx, avatar, seq[idx % seq.length], 8, 'down');
     };
     render();
     const timer = window.setInterval(() => {
-      frame = frame === 0 ? 1 : 0;
+      idx += 1;
       render();
-    }, 360);
+    }, 240);
     return () => window.clearInterval(timer);
   }, [avatar]);
 
@@ -85,7 +86,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
         <h2 style={{ margin: '0 0 14px' }}>Monte Seu Personagem</h2>
 
         <div className="avatar-stage">
-          <canvas ref={previewRef} width={160} height={160} className="avatar-canvas" />
+          <canvas ref={previewRef} width={192} height={192} className="avatar-canvas" />
         </div>
 
         <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: 12 }} onClick={randomize}>

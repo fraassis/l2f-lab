@@ -1,5 +1,7 @@
 import { AvatarConfig } from '../types';
 
+export type AvatarDir = 'down' | 'up' | 'left' | 'right';
+
 export const SKIN_TONES = [
   { name: 'Claro', hex: '#FFE0BD' },
   { name: 'Pêssego', hex: '#FDBA74' },
@@ -34,146 +36,168 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   glasses: false,
 };
 
-function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, scale: number) {
+function px(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  scale: number
+) {
   ctx.fillStyle = color;
   ctx.fillRect(x * scale, y * scale, w * scale, h * scale);
 }
 
-export type AvatarDir = 'down' | 'up' | 'left' | 'right';
-
-export function drawAvatarFrame(
+/**
+ * Pixel Art HD em grade 24x24 (renderizado em 48x48 no jogo e 192x192 no preview)
+ * Estilo inspirado em Zelda: The Minish Cap (olhos expressivos, sombra e 3 frames de passo).
+ */
+export function drawAvatarFrameHD(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
-  frame: 0 | 1,
+  frame: 0 | 1 | 2,
   scale: number,
   dir: AvatarDir = 'down'
 ): void {
-  ctx.clearRect(0, 0, 16 * scale, 16 * scale);
+  ctx.clearRect(0, 0, 24 * scale, 24 * scale);
   const O = '#0B1120';
+  const stepY = frame === 0 ? 0 : -1;
 
-  // Cabelo longo (atras da cabeca na visao frontal)
+  // Sombra no chao
+  px(ctx, 7, 21, 10, 2, 'rgba(0,0,0,0.35)', scale);
+
+  // Cabelo longo (camada traseira)
   if (dir === 'down' && avatar.hairStyle === 'long') {
-    px(ctx, 3, 3, 10, 8, avatar.hairColor, scale);
+    px(ctx, 5, 5 + stepY, 14, 11, O, scale);
+    px(ctx, 6, 6 + stepY, 12, 9, avatar.hairColor, scale);
   } else if (dir === 'down' && avatar.hairStyle === 'ponytail') {
-    px(ctx, 12, 3, 2, 5, avatar.hairColor, scale);
+    px(ctx, 17, 6 + stepY, 3, 7, O, scale);
+    px(ctx, 17, 7 + stepY, 2, 5, avatar.hairColor, scale);
   }
 
-  // Cabeca e pele
+  // Cabeca (contorno + pele + sombra leve no queixo)
   if (dir === 'left' || dir === 'right') {
-    px(ctx, 5, 2, 6, 6, O, scale);
-    px(ctx, 6, 3, 4, 4, avatar.skin, scale);
-    // Olho lateral
-    const eyeX = dir === 'right' ? 9 : 6;
-    px(ctx, eyeX, 4, 1, 2, '#0F172A', scale);
+    px(ctx, 7, 3 + stepY, 10, 9, O, scale);
+    px(ctx, 8, 4 + stepY, 8, 7, avatar.skin, scale);
+    px(ctx, 8, 10 + stepY, 8, 1, 'rgba(0,0,0,0.14)', scale);
+
+    const eyeX = dir === 'right' ? 13 : 9;
+    px(ctx, eyeX, 6 + stepY, 2, 3, '#0F172A', scale);
+    px(ctx, eyeX, 6 + stepY, 1, 1, '#FFFFFF', scale);
+
     if (avatar.glasses) {
-      px(ctx, dir === 'right' ? 8 : 6, 4, 2, 2, '#0F172A', scale);
-      px(ctx, eyeX, 4, 1, 1, '#38BDF8', scale);
+      px(ctx, eyeX - 1, 6 + stepY, 4, 3, '#0F172A', scale);
+      px(ctx, eyeX, 7 + stepY, 2, 1, '#38BDF8', scale);
     }
   } else {
-    px(ctx, 4, 2, 8, 6, O, scale);
-    px(ctx, 5, 3, 6, 4, avatar.skin, scale);
+    px(ctx, 6, 3 + stepY, 12, 9, O, scale);
+    px(ctx, 7, 4 + stepY, 10, 7, avatar.skin, scale);
+    px(ctx, 7, 10 + stepY, 10, 1, 'rgba(0,0,0,0.14)', scale);
+
     if (dir === 'down') {
-      px(ctx, 6, 4, 1, 2, '#0F172A', scale);
-      px(ctx, 9, 4, 1, 2, '#0F172A', scale);
+      // Olhos expressivos com brilho branco (estilo Minish Cap)
+      px(ctx, 8, 6 + stepY, 2, 3, '#0F172A', scale);
+      px(ctx, 14, 6 + stepY, 2, 3, '#0F172A', scale);
+      px(ctx, 8, 6 + stepY, 1, 1, '#FFFFFF', scale);
+      px(ctx, 14, 6 + stepY, 1, 1, '#FFFFFF', scale);
+
       if (avatar.glasses) {
-        px(ctx, 5, 4, 3, 2, '#0F172A', scale);
-        px(ctx, 8, 4, 3, 2, '#0F172A', scale);
-        px(ctx, 6, 4, 1, 1, '#38BDF8', scale);
-        px(ctx, 9, 4, 1, 1, '#38BDF8', scale);
+        px(ctx, 7, 6 + stepY, 4, 3, '#0F172A', scale);
+        px(ctx, 13, 6 + stepY, 4, 3, '#0F172A', scale);
+        px(ctx, 11, 7 + stepY, 2, 1, '#0F172A', scale);
+        px(ctx, 8, 7 + stepY, 2, 1, '#38BDF8', scale);
+        px(ctx, 14, 7 + stepY, 2, 1, '#38BDF8', scale);
       }
     } else {
-      // De costas (up): cabelo cobre a nuca
-      px(ctx, 4, 2, 8, 6, avatar.hairColor, scale);
+      // Visao de costas: cabelo cobrindo a nuca
+      px(ctx, 7, 4 + stepY, 10, 8, avatar.hairColor, scale);
       if (avatar.hairStyle === 'long') {
-        px(ctx, 4, 6, 8, 4, avatar.hairColor, scale);
+        px(ctx, 6, 9 + stepY, 12, 6, avatar.hairColor, scale);
       } else if (avatar.hairStyle === 'ponytail') {
-        px(ctx, 7, 5, 2, 4, avatar.hairColor, scale);
+        px(ctx, 10, 8 + stepY, 4, 6, O, scale);
+        px(ctx, 11, 9 + stepY, 2, 4, avatar.hairColor, scale);
       }
     }
   }
 
   // Cabelo topo
   if (dir === 'left' || dir === 'right') {
-    px(ctx, 5, 1, 6, 2, avatar.hairColor, scale);
+    px(ctx, 7, 2 + stepY, 10, 3, avatar.hairColor, scale);
     if (avatar.hairStyle === 'long') {
-      px(ctx, dir === 'right' ? 4 : 10, 3, 2, 5, avatar.hairColor, scale);
+      px(ctx, dir === 'right' ? 7 : 14, 4 + stepY, 3, 7, avatar.hairColor, scale);
     }
-  } else if (avatar.hairStyle === 'short') {
-    px(ctx, 4, 1, 8, 2, avatar.hairColor, scale);
-    px(ctx, 4, 2, 1, 2, avatar.hairColor, scale);
-    px(ctx, 11, 2, 1, 2, avatar.hairColor, scale);
   } else if (avatar.hairStyle === 'spiky') {
-    px(ctx, 4, 1, 2, 2, avatar.hairColor, scale);
-    px(ctx, 7, 0, 2, 3, avatar.hairColor, scale);
-    px(ctx, 10, 1, 2, 2, avatar.hairColor, scale);
-    px(ctx, 5, 2, 6, 1, avatar.hairColor, scale);
+    px(ctx, 6, 2 + stepY, 3, 3, avatar.hairColor, scale);
+    px(ctx, 10, 1 + stepY, 4, 4, avatar.hairColor, scale);
+    px(ctx, 15, 2 + stepY, 3, 3, avatar.hairColor, scale);
+    px(ctx, 7, 3 + stepY, 10, 2, avatar.hairColor, scale);
   } else if (avatar.hairStyle === 'curly') {
-    px(ctx, 3, 1, 10, 2, avatar.hairColor, scale);
-    px(ctx, 3, 2, 2, 3, avatar.hairColor, scale);
-    px(ctx, 11, 2, 2, 3, avatar.hairColor, scale);
+    px(ctx, 5, 2 + stepY, 14, 3, avatar.hairColor, scale);
+    px(ctx, 5, 4 + stepY, 2, 4, avatar.hairColor, scale);
+    px(ctx, 17, 4 + stepY, 2, 4, avatar.hairColor, scale);
   } else {
-    px(ctx, 4, 1, 8, 2, avatar.hairColor, scale);
+    px(ctx, 6, 2 + stepY, 12, 3, avatar.hairColor, scale);
   }
 
-  // Chapeus / Acessorios de cabeca
+  // Chapeus / Acessorios
   if (avatar.hat === 'cap') {
-    px(ctx, 4, 1, 8, 2, '#EF4444', scale);
-    if (dir === 'right') px(ctx, 9, 2, 5, 1, '#B91C1C', scale);
-    else if (dir === 'left') px(ctx, 2, 2, 5, 1, '#B91C1C', scale);
-    else px(ctx, 8, 2, 6, 1, '#B91C1C', scale);
+    px(ctx, 6, 2 + stepY, 12, 3, '#EF4444', scale);
+    if (dir === 'right') px(ctx, 13, 4 + stepY, 7, 1, '#B91C1C', scale);
+    else if (dir === 'left') px(ctx, 4, 4 + stepY, 7, 1, '#B91C1C', scale);
+    else px(ctx, 11, 4 + stepY, 8, 1, '#B91C1C', scale);
   } else if (avatar.hat === 'crown') {
-    px(ctx, 5, 0, 1, 2, '#FACC15', scale);
-    px(ctx, 7, 0, 2, 2, '#FACC15', scale);
-    px(ctx, 10, 0, 1, 2, '#FACC15', scale);
-    px(ctx, 5, 1, 6, 1, '#EAB308', scale);
+    px(ctx, 7, 0 + stepY, 2, 3, '#FACC15', scale);
+    px(ctx, 11, 0 + stepY, 2, 3, '#FACC15', scale);
+    px(ctx, 15, 0 + stepY, 2, 3, '#FACC15', scale);
+    px(ctx, 7, 2 + stepY, 10, 2, '#EAB308', scale);
   } else if (avatar.hat === 'visor') {
-    px(ctx, 4, 1, 8, 2, '#334155', scale);
-    if (dir === 'down') px(ctx, 5, 4, 6, 1, '#38BDF8', scale);
+    px(ctx, 6, 2 + stepY, 12, 3, '#334155', scale);
+    if (dir === 'down') px(ctx, 7, 6 + stepY, 10, 2, '#38BDF8', scale);
   } else if (avatar.hat === 'star') {
-    px(ctx, 7, 0, 2, 2, '#FDE047', scale);
-    px(ctx, 4, 1, 8, 1, '#A78BFA', scale);
+    px(ctx, 10, 0 + stepY, 4, 3, '#FDE047', scale);
+    px(ctx, 6, 2 + stepY, 12, 2, '#A78BFA', scale);
   }
 
-  // Corpo / Roupa
+  // Tronco / Roupa
   if (dir === 'left' || dir === 'right') {
-    px(ctx, 5, 8, 6, 5, O, scale);
-    px(ctx, 6, 8, 4, 4, avatar.outfitColor, scale);
-    // Braco lateral animado
-    const armX = frame === 0 ? 7 : 6;
-    px(ctx, armX, 9, 2, 3, avatar.outfitColor, scale);
-    px(ctx, armX, 11, 2, 1, avatar.skin, scale);
+    px(ctx, 7, 12 + stepY, 10, 6, O, scale);
+    px(ctx, 8, 12 + stepY, 8, 5, avatar.outfitColor, scale);
+    // Cinto
+    px(ctx, 8, 16 + stepY, 8, 1, '#1E293B', scale);
+    // Braco oscilando nos frames
+    const armShift = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+    px(ctx, 10 + armShift, 13 + stepY, 3, 4, avatar.outfitColor, scale);
+    px(ctx, 10 + armShift, 16 + stepY, 3, 2, avatar.skin, scale);
   } else {
-    px(ctx, 4, 8, 8, 5, O, scale);
-    px(ctx, 5, 8, 6, 4, avatar.outfitColor, scale);
-    px(ctx, 3, 8, 2, 3, avatar.outfitColor, scale);
-    px(ctx, 11, 8, 2, 3, avatar.outfitColor, scale);
-    px(ctx, 3, 11, 1, 1, avatar.skin, scale);
-    px(ctx, 12, 11, 1, 1, avatar.skin, scale);
+    px(ctx, 6, 12 + stepY, 12, 6, O, scale);
+    px(ctx, 7, 12 + stepY, 10, 5, avatar.outfitColor, scale);
+    px(ctx, 7, 16 + stepY, 10, 1, '#1E293B', scale);
+    // Bracos
+    const leftArmY = frame === 1 ? 12 : 13;
+    const rightArmY = frame === 2 ? 12 : 13;
+    px(ctx, 4, leftArmY + stepY, 3, 4, avatar.outfitColor, scale);
+    px(ctx, 17, rightArmY + stepY, 3, 4, avatar.outfitColor, scale);
+    px(ctx, 4, leftArmY + 3 + stepY, 2, 2, avatar.skin, scale);
+    px(ctx, 18, rightArmY + 3 + stepY, 2, 2, avatar.skin, scale);
     if (dir === 'down') {
-      px(ctx, 7, 9, 2, 2, '#F8FAFC', scale);
+      px(ctx, 10, 13 + stepY, 4, 2, '#F8FAFC', scale);
     }
   }
 
-  // Calca + Pernas (Frame 0 / Frame 1 passo)
+  // Pernas + Tenis (3 frames fluidos)
+  const leftLegY = frame === 1 ? 17 : 18;
+  const rightLegY = frame === 2 ? 17 : 18;
   if (dir === 'left' || dir === 'right') {
-    if (frame === 0) {
-      px(ctx, 6, 12, 4, 3, '#1E3A8A', scale);
-      px(ctx, 6, 15, 4, 1, '#F8FAFC', scale);
-    } else {
-      px(ctx, 5, 12, 2, 3, '#1E3A8A', scale);
-      px(ctx, 9, 12, 2, 2, '#1E3A8A', scale);
-      px(ctx, 5, 15, 2, 1, '#F8FAFC', scale);
-      px(ctx, 9, 14, 2, 1, '#F8FAFC', scale);
-    }
-  } else if (frame === 0) {
-    px(ctx, 5, 12, 2, 3, '#1E3A8A', scale);
-    px(ctx, 9, 12, 2, 3, '#1E3A8A', scale);
-    px(ctx, 5, 15, 2, 1, '#F8FAFC', scale);
-    px(ctx, 9, 15, 2, 1, '#F8FAFC', scale);
+    const spread = frame === 0 ? 0 : frame === 1 ? 2 : -2;
+    px(ctx, 9 + spread, 18, 3, 3, '#1E3A8A', scale);
+    px(ctx, 12 - spread, 18, 3, 3, '#1E3A8A', scale);
+    px(ctx, 9 + spread, 20, 3, 2, '#F8FAFC', scale);
+    px(ctx, 12 - spread, 20, 3, 2, '#F8FAFC', scale);
   } else {
-    px(ctx, 4, 12, 2, 2, '#1E3A8A', scale);
-    px(ctx, 10, 12, 2, 3, '#1E3A8A', scale);
-    px(ctx, 4, 14, 2, 1, '#F8FAFC', scale);
-    px(ctx, 10, 15, 2, 1, '#F8FAFC', scale);
+    px(ctx, 7, leftLegY, 4, 3, '#1E3A8A', scale);
+    px(ctx, 13, rightLegY, 4, 3, '#1E3A8A', scale);
+    px(ctx, 7, leftLegY + 2, 4, 2, '#F8FAFC', scale);
+    px(ctx, 13, rightLegY + 2, 4, 2, '#F8FAFC', scale);
   }
 }

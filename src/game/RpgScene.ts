@@ -3,6 +3,7 @@ import { AnimalType, AvatarConfig } from '../types';
 import { AvatarDir } from './avatarPainter';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
 import { registerPixelTextures } from './pixelSprites';
+import { registerCharacterTextures } from './characterAdapter';
 
 export interface RpgInteractEvent {
   id: 'master' | 'save_point' | 'chest_energy' | 'animal_bot' | 'bridge_panel' | 'logic_terminal' | 'pixel_terminal';
@@ -79,10 +80,6 @@ export class RpgScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.spritesheet('sl_hero', `${SL_BASE}/Characters/Basic%20Charakter%20Spritesheet.png`, {
-      frameWidth: 48,
-      frameHeight: 48,
-    });
     this.load.spritesheet('sl_water', `${SL_BASE}/Tilesets/Water.png`, {
       frameWidth: 16,
       frameHeight: 16,
@@ -147,28 +144,30 @@ export class RpgScene extends Phaser.Scene {
       });
     }
 
-    const dirs: { key: AvatarDir; start: number }[] = [
-      { key: 'down', start: 0 },
-      { key: 'up', start: 4 },
-      { key: 'left', start: 8 },
-      { key: 'right', start: 12 },
-    ];
+    const dirs: AvatarDir[] = ['down', 'up', 'left', 'right'];
 
-    dirs.forEach((d) => {
-      const animKey = `hero_walk_${d.key}`;
-      if (!this.anims.exists(animKey)) {
-        this.anims.create({
-          key: animKey,
-          frames: this.anims.generateFrameNumbers('sl_hero', { start: d.start, end: d.start + 3 }),
-          frameRate: 8,
-          repeat: -1,
-        });
+    dirs.forEach((dir) => {
+      const animKey = `hero_walk_${dir}`;
+      if (this.anims.exists(animKey)) {
+        this.anims.remove(animKey);
       }
+      this.anims.create({
+        key: animKey,
+        frames: [
+          { key: `hero_${dir}_1` },
+          { key: `hero_${dir}_0` },
+          { key: `hero_${dir}_2` },
+          { key: `hero_${dir}_0` },
+        ],
+        frameRate: 8,
+        repeat: -1,
+      });
     });
   }
 
   create(): void {
     registerPixelTextures(this, this.cfg.robotColor, this.cfg.animalType, this.cfg.avatar);
+    registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
     this.ensureAnimations();
 
     this.grid = buildWorldMap(this.cfg.bridgeOpen);
@@ -245,8 +244,8 @@ export class RpgScene extends Phaser.Scene {
       sprite: this.follower,
     });
 
-    // Jogador com spritesheet Sprout Lands (4 direcoes reais!)
-    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'sl_hero', 0).setDepth(500);
+    // Jogador com Avatar Customizado HD (48x48, 4 direcoes, 3 frames!)
+    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'hero_down_0').setScale(0.58).setDepth(500);
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     // Particulas de faisca no animal robotico enquanto desativado
@@ -352,8 +351,7 @@ export class RpgScene extends Phaser.Scene {
       if (this.trail.length > 22) this.trail.pop();
     } else {
       this.player.anims.stop();
-      const idleMap: Record<AvatarDir, number> = { down: 0, up: 4, left: 8, right: 12 };
-      this.player.setFrame(idleMap[this.facing]);
+      this.player.setTexture(`hero_${this.facing}_0`);
     }
 
     // Seguidor (Chrono Trigger style!) quando acordado
