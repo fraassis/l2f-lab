@@ -1,0 +1,187 @@
+import { AnimalType, BadgeDef } from '../types';
+
+export interface AnimalDef {
+  type: AnimalType;
+  icon: string;
+  label: string;
+  defaultRobotName: string;
+  biomeKey: string;
+  biomeName: string;
+  groundColor: string;
+  accentTerrain: string;
+  startStory: string;
+}
+
+export interface ChapterDef {
+  number: number;
+  key: string;
+  title: string;
+  subtitle: string;
+  artifactName: string;
+  artifactIcon: string;
+  storyIntro: string;
+  techFact: string[];
+  concept: string;
+  xpReward: number;
+  storyChoices: string[];
+}
+
+export const ANIMALS: AnimalDef[] = [
+  {
+    type: 'dog',
+    icon: '🐶',
+    label: 'Cachorro Robô',
+    defaultRobotName: 'Totó-Bot',
+    biomeKey: 'quintal_engrenagens',
+    biomeName: 'Quintal das Engrenagens',
+    groundColor: '#132A1E',
+    accentTerrain: '#1E4631',
+    startStory: 'No Quintal das Engrenagens, vocês encontraram um Cachorro Robô dormindo perto de uma caixa de ferramentas!',
+  },
+  {
+    type: 'cat',
+    icon: '🐱',
+    label: 'Gato Robô',
+    defaultRobotName: 'Miau-Bit',
+    biomeKey: 'telhado_sensores',
+    biomeName: 'Telhado dos Sensores',
+    groundColor: '#151B33',
+    accentTerrain: '#232E56',
+    startStory: 'Em cima do Telhado dos Sensores, um Gato Robô espera ajuda para ligar seus olhos digitais!',
+  },
+  {
+    type: 'mouse',
+    icon: '🐭',
+    label: 'Rato Robô',
+    defaultRobotName: 'Mouse-01',
+    biomeKey: 'toca_cabos',
+    biomeName: 'Toca dos Cabos',
+    groundColor: '#1A222D',
+    accentTerrain: '#2A3647',
+    startStory: 'Dentro da Toca dos Cabos (sabia que o "mouse" do computador tem nome de rato?), um Rato Robô precisa de energia!',
+  },
+  {
+    type: 'frog',
+    icon: '🐸',
+    label: 'Sapo Robô',
+    defaultRobotName: 'Pulo-Byte',
+    biomeKey: 'lagoa_digital',
+    biomeName: 'Lagoa Digital',
+    groundColor: '#102A26',
+    accentTerrain: '#1A453E',
+    startStory: 'Na beira da Lagoa Digital, um Sapo Robô parou de pular porque faltam suas peças de lógica!',
+  },
+  {
+    type: 'bird',
+    icon: '🐦',
+    label: 'Pássaro Robô',
+    defaultRobotName: 'Asa-Chip',
+    biomeKey: 'torre_sinais',
+    biomeName: 'Torre dos Sinais',
+    groundColor: '#251D33',
+    accentTerrain: '#392D4F',
+    startStory: 'Na Torre dos Sinais, um Pássaro Robô quer ligar suas asas para explorar novos mundos!',
+  },
+];
+
+export const ROBOT_COLORS = [
+  { name: 'Azul Sky', hex: '#38BDF8' },
+  { name: 'Verde Floresta', hex: '#22C55E' },
+  { name: 'Âmbar Solar', hex: '#F59E0B' },
+  { name: 'Violeta Estelar', hex: '#A78BFA' },
+];
+
+export const CHAPTERS: ChapterDef[] = [
+  {
+    number: 1,
+    key: 'cap1_robo',
+    title: 'Peça 1 · Célula de Energia',
+    subtitle: 'Sequência de Comandos',
+    artifactName: 'Célula de Energia',
+    artifactIcon: '🔋',
+    storyIntro: 'Sem energia nada liga! Guie o robô pelo caminho certo para encaixar a primeira bateria.',
+    techFact: [
+      'Baterias guardam energia química e transformam em eletricidade para ligar os motores!',
+      'Um computador segue comandos na ordem exata, um passo depois do outro — isso é um Algoritmo!',
+    ],
+    concept: 'Algoritmos & Sequência',
+    xpReward: 100,
+    storyChoices: [
+      'As luzes do animal robótico piscaram pela primeira vez!',
+      'O motor ronronou baixinho e abriu um compartimento secreto!',
+    ],
+  },
+  {
+    number: 2,
+    key: 'cap2_binario',
+    title: 'Peça 2 · Placa de 0 e 1',
+    subtitle: 'Lâmpadas Secretas',
+    artifactName: 'Placa Binária',
+    artifactIcon: '💡',
+    storyIntro: 'O cérebro do robô só entende ligado (1) e desligado (0). Acenda as lâmpadas certas para ativar a placa!',
+    techFact: [
+      'Dentro de todo celular e videogame existem bilhões de chavinhas microscópicas que só fazem 0 (desligado) e 1 (ligado)!',
+      'Somando os pesos 8, 4, 2 e 1 conseguimos escrever qualquer número de 0 a 15 só usando 0 e 1!',
+    ],
+    concept: 'Sistema Binário (Bits)',
+    xpReward: 100,
+    storyChoices: [
+      'A memória do animal robótico despertou e reconheceu a dupla!',
+      'Ele emitiu um som alegre em código binário!',
+    ],
+  },
+  {
+    number: 3,
+    key: 'cap3_logica',
+    title: 'Peça 3 · Sensor de Decisões',
+    subtitle: 'Padrões, SE/ENTÃO e Bugs',
+    artifactName: 'Sensor Lógico',
+    artifactIcon: '🧭',
+    storyIntro: 'Para andar sozinho sem bater, o animal robótico precisa aprender regras de SE / ENTÃO.',
+    techFact: [
+      'Sensores são os "olhos e ouvidos" das máquinas: medem luz, distância e som!',
+      'Quando um programa erra o caminho, chamamos o erro de BUG — e consertar se chama Debug!',
+    ],
+    concept: 'Lógica Condicional & Debug',
+    xpReward: 100,
+    storyChoices: [
+      'O sensor funcionou e o robô desviou de uma pedra sozinho!',
+      'Encontramos um Bug escondido e deixamos o código novinho!',
+    ],
+  },
+  {
+    number: 4,
+    key: 'cap4_pixels',
+    title: 'Peça 4 · Visor de Pixels',
+    subtitle: 'Desenhando com 0 e 1',
+    artifactName: 'Visor de Pixels',
+    artifactIcon: '🎨',
+    storyIntro: 'Falta só o visor facial! Crie a imagem em pixels (0 e 1) para ativar 100% o seu companheiro robótico.',
+    techFact: [
+      'Toda foto, desenho e jogo na tela é formada por milhares de quadradinhos luminosos chamados Pixels!',
+      'Em uma matriz 5x5, cada quadradinho aceso (1) ou apagado (0) forma um símbolo completo!',
+    ],
+    concept: 'Matrizes & Representação Digital',
+    xpReward: 100,
+    storyChoices: [
+      'O animal robótico está 100% ativo e pronto para novas missões!',
+      'A dupla comemorou criando o emblema oficial da equipe!',
+    ],
+  },
+];
+
+export const BADGES: BadgeDef[] = [
+  { key: 'cap1_robo', icon: '🔋', title: 'Energia Ligada', description: 'Ativou a Peça 1' },
+  { key: 'cap2_binario', icon: '💡', title: 'Mestre dos 0 e 1', description: 'Ativou a Peça 2' },
+  { key: 'cap3_logica', icon: '🧭', title: 'Detetive Lógico', description: 'Ativou a Peça 3' },
+  { key: 'cap4_pixels', icon: '🎨', title: 'Artista de Pixels', description: 'Ativou o Animal 100%' },
+  { key: 'story_teller', icon: '📖', title: 'Autor da História', description: 'Registrou no Diário' },
+];
+
+export function getLevelInfo(xp: number): { level: number; label: string; nextXp: number } {
+  if (xp >= 400) return { level: 5, label: 'LVL 05 · MESTRE L²F', nextXp: 500 };
+  if (xp >= 300) return { level: 4, label: 'LVL 04 · COMANDANTE', nextXp: 400 };
+  if (xp >= 200) return { level: 3, label: 'LVL 03 · ENGENHEIRO', nextXp: 300 };
+  if (xp >= 100) return { level: 2, label: 'LVL 02 · PILOTO', nextXp: 200 };
+  return { level: 1, label: 'LVL 01 · APRENDIZ', nextXp: 100 };
+}

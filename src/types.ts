@@ -1,0 +1,38 @@
+export type AnimalType = 'dog' | 'cat' | 'mouse' | 'frog' | 'bird';
+
+export interface Explorer {
+  id: string;
+  user_id?: string;
+  name: string;
+  robot_name: string;
+  robot_color: string;
+  animal_type: AnimalType;
+  origin_biome: string;
+  xp: number;
+  current_chapter: number;
+}
+
+export interface ChapterProgress {
+  chapter_key: string;
+  mission_key: string;
+  completed: boolean;
+  attempts: number;
+  first_try: boolean;
+  xp_earned: number;
+  completed_at?: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  chapter_key: string;
+  story_choice: string;
+  note: string;
+  created_at: string;
+}
+
+export interface BadgeDef {
+  key: string;
+  icon: string;
+  title: string;
+  description: string;
+}
