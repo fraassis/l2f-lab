@@ -39,41 +39,66 @@ function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   ctx.fillRect(x * scale, y * scale, w * scale, h * scale);
 }
 
+export type AvatarDir = 'down' | 'up' | 'left' | 'right';
+
 export function drawAvatarFrame(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
   frame: 0 | 1,
-  scale: number
+  scale: number,
+  dir: AvatarDir = 'down'
 ): void {
   ctx.clearRect(0, 0, 16 * scale, 16 * scale);
   const O = '#0B1120';
 
-  // Cabelo longo (atras da cabeca)
-  if (avatar.hairStyle === 'long') {
+  // Cabelo longo (atras da cabeca na visao frontal)
+  if (dir === 'down' && avatar.hairStyle === 'long') {
     px(ctx, 3, 3, 10, 8, avatar.hairColor, scale);
-  } else if (avatar.hairStyle === 'ponytail') {
+  } else if (dir === 'down' && avatar.hairStyle === 'ponytail') {
     px(ctx, 12, 3, 2, 5, avatar.hairColor, scale);
   }
 
   // Cabeca e pele
-  px(ctx, 4, 2, 8, 6, O, scale);
-  px(ctx, 5, 3, 6, 4, avatar.skin, scale);
-
-  // Olhos
-  px(ctx, 6, 4, 1, 2, '#0F172A', scale);
-  px(ctx, 9, 4, 1, 2, '#0F172A', scale);
-
-  // Oculos descolados
-  if (avatar.glasses) {
-    px(ctx, 5, 4, 3, 2, '#0F172A', scale);
-    px(ctx, 8, 4, 1, 1, '#38BDF8', scale);
-    px(ctx, 8, 4, 3, 2, '#0F172A', scale);
-    px(ctx, 6, 4, 1, 1, '#38BDF8', scale);
-    px(ctx, 9, 4, 1, 1, '#38BDF8', scale);
+  if (dir === 'left' || dir === 'right') {
+    px(ctx, 5, 2, 6, 6, O, scale);
+    px(ctx, 6, 3, 4, 4, avatar.skin, scale);
+    // Olho lateral
+    const eyeX = dir === 'right' ? 9 : 6;
+    px(ctx, eyeX, 4, 1, 2, '#0F172A', scale);
+    if (avatar.glasses) {
+      px(ctx, dir === 'right' ? 8 : 6, 4, 2, 2, '#0F172A', scale);
+      px(ctx, eyeX, 4, 1, 1, '#38BDF8', scale);
+    }
+  } else {
+    px(ctx, 4, 2, 8, 6, O, scale);
+    px(ctx, 5, 3, 6, 4, avatar.skin, scale);
+    if (dir === 'down') {
+      px(ctx, 6, 4, 1, 2, '#0F172A', scale);
+      px(ctx, 9, 4, 1, 2, '#0F172A', scale);
+      if (avatar.glasses) {
+        px(ctx, 5, 4, 3, 2, '#0F172A', scale);
+        px(ctx, 8, 4, 3, 2, '#0F172A', scale);
+        px(ctx, 6, 4, 1, 1, '#38BDF8', scale);
+        px(ctx, 9, 4, 1, 1, '#38BDF8', scale);
+      }
+    } else {
+      // De costas (up): cabelo cobre a nuca
+      px(ctx, 4, 2, 8, 6, avatar.hairColor, scale);
+      if (avatar.hairStyle === 'long') {
+        px(ctx, 4, 6, 8, 4, avatar.hairColor, scale);
+      } else if (avatar.hairStyle === 'ponytail') {
+        px(ctx, 7, 5, 2, 4, avatar.hairColor, scale);
+      }
+    }
   }
 
-  // Cabelo topo conforme estilo
-  if (avatar.hairStyle === 'short') {
+  // Cabelo topo
+  if (dir === 'left' || dir === 'right') {
+    px(ctx, 5, 1, 6, 2, avatar.hairColor, scale);
+    if (avatar.hairStyle === 'long') {
+      px(ctx, dir === 'right' ? 4 : 10, 3, 2, 5, avatar.hairColor, scale);
+    }
+  } else if (avatar.hairStyle === 'short') {
     px(ctx, 4, 1, 8, 2, avatar.hairColor, scale);
     px(ctx, 4, 2, 1, 2, avatar.hairColor, scale);
     px(ctx, 11, 2, 1, 2, avatar.hairColor, scale);
@@ -93,7 +118,9 @@ export function drawAvatarFrame(
   // Chapeus / Acessorios de cabeca
   if (avatar.hat === 'cap') {
     px(ctx, 4, 1, 8, 2, '#EF4444', scale);
-    px(ctx, 8, 2, 6, 1, '#B91C1C', scale);
+    if (dir === 'right') px(ctx, 9, 2, 5, 1, '#B91C1C', scale);
+    else if (dir === 'left') px(ctx, 2, 2, 5, 1, '#B91C1C', scale);
+    else px(ctx, 8, 2, 6, 1, '#B91C1C', scale);
   } else if (avatar.hat === 'crown') {
     px(ctx, 5, 0, 1, 2, '#FACC15', scale);
     px(ctx, 7, 0, 2, 2, '#FACC15', scale);
@@ -101,25 +128,44 @@ export function drawAvatarFrame(
     px(ctx, 5, 1, 6, 1, '#EAB308', scale);
   } else if (avatar.hat === 'visor') {
     px(ctx, 4, 1, 8, 2, '#334155', scale);
-    px(ctx, 5, 4, 6, 1, '#38BDF8', scale);
+    if (dir === 'down') px(ctx, 5, 4, 6, 1, '#38BDF8', scale);
   } else if (avatar.hat === 'star') {
     px(ctx, 7, 0, 2, 2, '#FDE047', scale);
     px(ctx, 4, 1, 8, 1, '#A78BFA', scale);
   }
 
   // Corpo / Roupa
-  px(ctx, 4, 8, 8, 5, O, scale);
-  px(ctx, 5, 8, 6, 4, avatar.outfitColor, scale);
-  // Bracos
-  px(ctx, 3, 8, 2, 3, avatar.outfitColor, scale);
-  px(ctx, 11, 8, 2, 3, avatar.outfitColor, scale);
-  px(ctx, 3, 11, 1, 1, avatar.skin, scale);
-  px(ctx, 12, 11, 1, 1, avatar.skin, scale);
-  // Emblema L2F no peito
-  px(ctx, 7, 9, 2, 2, '#F8FAFC', scale);
+  if (dir === 'left' || dir === 'right') {
+    px(ctx, 5, 8, 6, 5, O, scale);
+    px(ctx, 6, 8, 4, 4, avatar.outfitColor, scale);
+    // Braco lateral animado
+    const armX = frame === 0 ? 7 : 6;
+    px(ctx, armX, 9, 2, 3, avatar.outfitColor, scale);
+    px(ctx, armX, 11, 2, 1, avatar.skin, scale);
+  } else {
+    px(ctx, 4, 8, 8, 5, O, scale);
+    px(ctx, 5, 8, 6, 4, avatar.outfitColor, scale);
+    px(ctx, 3, 8, 2, 3, avatar.outfitColor, scale);
+    px(ctx, 11, 8, 2, 3, avatar.outfitColor, scale);
+    px(ctx, 3, 11, 1, 1, avatar.skin, scale);
+    px(ctx, 12, 11, 1, 1, avatar.skin, scale);
+    if (dir === 'down') {
+      px(ctx, 7, 9, 2, 2, '#F8FAFC', scale);
+    }
+  }
 
-  // Calca + Pernas (Frame 0 parado / Frame 1 passo)
-  if (frame === 0) {
+  // Calca + Pernas (Frame 0 / Frame 1 passo)
+  if (dir === 'left' || dir === 'right') {
+    if (frame === 0) {
+      px(ctx, 6, 12, 4, 3, '#1E3A8A', scale);
+      px(ctx, 6, 15, 4, 1, '#F8FAFC', scale);
+    } else {
+      px(ctx, 5, 12, 2, 3, '#1E3A8A', scale);
+      px(ctx, 9, 12, 2, 2, '#1E3A8A', scale);
+      px(ctx, 5, 15, 2, 1, '#F8FAFC', scale);
+      px(ctx, 9, 14, 2, 1, '#F8FAFC', scale);
+    }
+  } else if (frame === 0) {
     px(ctx, 5, 12, 2, 3, '#1E3A8A', scale);
     px(ctx, 9, 12, 2, 3, '#1E3A8A', scale);
     px(ctx, 5, 15, 2, 1, '#F8FAFC', scale);

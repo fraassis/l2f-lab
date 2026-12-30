@@ -4,6 +4,7 @@ import { AnimalDef, CHAPTERS, ChapterDef } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
 import { AvatarConfig } from '../types';
 import { RpgDialogBox } from './RpgDialogBox';
+import { VirtualJoystick } from './VirtualJoystick';
 
 interface RpgGameViewProps {
   animal: AnimalDef;
@@ -173,46 +174,9 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
         <div ref={containerRef} className="phaser-mount" />
       </div>
 
-      {/* Controles RPG (Teclado ou Touch para Celular/Tablet) */}
+      {/* Controles RPG (Joystick Tátil para Celular/Tablet + Teclado no Notebook) */}
       <div className="rpg-controls-bar">
-        <div className="rpg-dpad" aria-label="Direcional">
-          <button
-            type="button"
-            className="cmd-btn"
-            onPointerDown={() => setDir(-1, 0)}
-            onPointerUp={() => setDir(0, 0)}
-            onPointerLeave={() => setDir(0, 0)}
-          >
-            ⬅️
-          </button>
-          <button
-            type="button"
-            className="cmd-btn"
-            onPointerDown={() => setDir(0, -1)}
-            onPointerUp={() => setDir(0, 0)}
-            onPointerLeave={() => setDir(0, 0)}
-          >
-            ⬆️
-          </button>
-          <button
-            type="button"
-            className="cmd-btn"
-            onPointerDown={() => setDir(0, 1)}
-            onPointerUp={() => setDir(0, 0)}
-            onPointerLeave={() => setDir(0, 0)}
-          >
-            ⬇️
-          </button>
-          <button
-            type="button"
-            className="cmd-btn"
-            onPointerDown={() => setDir(1, 0)}
-            onPointerUp={() => setDir(0, 0)}
-            onPointerLeave={() => setDir(0, 0)}
-          >
-            ➡️
-          </button>
-        </div>
+        <VirtualJoystick onMove={setDir} />
 
         <button
           type="button"

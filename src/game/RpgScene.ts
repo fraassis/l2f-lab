@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { AnimalType, AvatarConfig } from '../types';
+import { AvatarDir } from './avatarPainter';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
 import { registerPixelTextures } from './pixelSprites';
 
@@ -41,6 +42,7 @@ export class RpgScene extends Phaser.Scene {
   private alertIcon!: Phaser.GameObjects.Sprite;
   private sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private walkTick = 0;
+  private facing: AvatarDir = 'down';
 
   constructor(cfg: RpgSceneConfig) {
     super('RpgScene');
@@ -148,7 +150,7 @@ export class RpgScene extends Phaser.Scene {
     });
 
     // Jogador inicia na Oficina
-    this.player = this.add.sprite(5 * TILE_SIZE + 16, 7 * TILE_SIZE + 16, 'hero_0').setDepth(500);
+    this.player = this.add.sprite(5 * TILE_SIZE + 16, 7 * TILE_SIZE + 16, 'hero_down_0').setDepth(500);
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     // Particulas de faisca no animal robotico enquanto desativado
@@ -223,13 +225,20 @@ export class RpgScene extends Phaser.Scene {
     const speed = (155 * delta) / 1000;
     let moved = false;
 
+    if (Math.abs(vx) > Math.abs(vy)) {
+      if (vx < -0.1) this.facing = 'left';
+      else if (vx > 0.1) this.facing = 'right';
+    } else if (Math.abs(vy) > 0.1) {
+      if (vy < -0.1) this.facing = 'up';
+      else if (vy > 0.1) this.facing = 'down';
+    }
+
     if (vx !== 0) {
       const nx = this.player.x + vx * speed;
       if (this.canWalkTo(nx, this.player.y)) {
         this.player.x = nx;
         moved = true;
       }
-      this.player.setFlipX(vx < 0);
     }
 
     if (vy !== 0) {
@@ -243,11 +252,11 @@ export class RpgScene extends Phaser.Scene {
     if (moved) {
       this.walkTick += delta;
       const frame = Math.floor(this.walkTick / 160) % 2;
-      this.player.setTexture(frame === 0 ? 'hero_0' : 'hero_1');
+      this.player.setTexture(`hero_${this.facing}_${frame}`);
       this.trail.unshift({ x: this.player.x, y: this.player.y });
       if (this.trail.length > 22) this.trail.pop();
     } else {
-      this.player.setTexture('hero_0');
+      this.player.setTexture(`hero_${this.facing}_0`);
     }
 
     // Seguidor (Chrono Trigger style!) quando acordado

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AnimalType, AvatarConfig } from '../types';
-import { drawAvatarFrame } from './avatarPainter';
+import { AvatarDir, drawAvatarFrame } from './avatarPainter';
 
 function drawPixelGrid(
   scene: Phaser.Scene,
@@ -29,15 +29,18 @@ function drawPixelGrid(
 }
 
 export function registerHeroTextures(scene: Phaser.Scene, avatar: AvatarConfig): void {
-  [0, 1].forEach((f) => {
-    const key = `hero_${f}`;
-    if (scene.textures.exists(key)) {
-      scene.textures.remove(key);
-    }
-    const tex = scene.textures.createCanvas(key, 32, 32);
-    if (!tex) return;
-    drawAvatarFrame(tex.getContext(), avatar, f as 0 | 1, 2);
-    tex.refresh();
+  const dirs: AvatarDir[] = ['down', 'up', 'left', 'right'];
+  dirs.forEach((dir) => {
+    [0, 1].forEach((f) => {
+      const key = `hero_${dir}_${f}`;
+      if (scene.textures.exists(key)) {
+        scene.textures.remove(key);
+      }
+      const tex = scene.textures.createCanvas(key, 32, 32);
+      if (!tex) return;
+      drawAvatarFrame(tex.getContext(), avatar, f as 0 | 1, 2, dir);
+      tex.refresh();
+    });
   });
 }
 

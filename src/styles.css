@@ -782,6 +782,35 @@ body {
   }
 }
 
+/* Joystick Virtual (Celular / Tablet) */
+.joystick-base {
+  width: 108px;
+  height: 108px;
+  border-radius: 999px !important;
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  position: relative;
+}
+
+.joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px !important;
+  background: var(--text-secondary);
+  border: 2px solid var(--bg-base);
+  transition: transform 0.06s linear, background-color 0.15s ease;
+  pointer-events: none;
+}
+
+.joystick-knob.is-active {
+  background: var(--accent);
+}
+
 @media (max-width: 900px) {
   .adventure-layout,
   .badges-row,
