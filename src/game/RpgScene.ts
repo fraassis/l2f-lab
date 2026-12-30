@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import { AnimalType, AvatarConfig } from '../types';
 import { AvatarDir } from './avatarPainter';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
-import { registerPixelTextures } from './pixelSprites';
 import { registerCharacterTextures } from './characterAdapter';
+import { registerWorldArtHD } from './worldArtHD';
+
+const HALF = TILE_SIZE / 2;
 
 export interface RpgInteractEvent {
   id:
@@ -50,15 +52,15 @@ interface WorldObject {
   sprite?: Phaser.GameObjects.Sprite;
 }
 
-const SL_BASE = '/assets/Sprout%20Lands%20-%20Sprites%20-%20Basic%20pack';
-
 export class RpgScene extends Phaser.Scene {
   private cfg: RpgSceneConfig;
   private grid: TileId[][] = [];
-  private bridgeSprites: Phaser.GameObjects.Sprite[] = [];
+  private bridgeSprites: Phaser.GameObjects.Image[] = [];
   private gateSprite?: Phaser.GameObjects.Image;
   private player!: Phaser.GameObjects.Sprite;
+  private playerShadow!: Phaser.GameObjects.Image;
   private follower!: Phaser.GameObjects.Sprite;
+  private followerShadow!: Phaser.GameObjects.Image;
   private trail: { x: number; y: number }[] = [];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -71,6 +73,7 @@ export class RpgScene extends Phaser.Scene {
   private lastEmitTime = 0;
   private wasMoving = false;
   private remoteSprite?: Phaser.GameObjects.Sprite;
+  private remoteShadow?: Phaser.GameObjects.Image;
   private remoteLabel?: Phaser.GameObjects.Text;
   private remoteTarget?: RemotePlayerState | null;
   private remoteAvatarKey = '';
@@ -103,10 +106,12 @@ export class RpgScene extends Phaser.Scene {
         this.gateSprite.destroy();
         this.gateSprite = undefined;
       }
-      // Esconder sub-itens ja coletados
       this.interactables.forEach((obj) => {
         if (obj.id.startsWith('sub_') && collectedSubs.includes(obj.id)) {
           obj.sprite?.setVisible(false);
+        }
+        if (obj.id === 'chest_energy' && animalAwake) {
+          obj.sprite?.setTexture('hd_chest_open');
         }
       });
     }
@@ -129,6 +134,7 @@ export class RpgScene extends Phaser.Scene {
 
     if (!data) {
       this.remoteSprite?.setVisible(false);
+      this.remoteShadow?.setVisible(false);
       this.remoteLabel?.setVisible(false);
       return;
     }
@@ -141,19 +147,21 @@ export class RpgScene extends Phaser.Scene {
     }
 
     if (!this.remoteSprite) {
-      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(0.85).setDepth(data.y);
+      this.remoteShadow = this.add.image(data.x, data.y + 18, 'hd_shadow').setDepth(data.y - 1);
+      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(1.12).setDepth(data.y);
       this.remoteLabel = this.add
-        .text(data.x, data.y - 16, data.name, {
+        .text(data.x, data.y - 34, data.name, {
           fontFamily: '"IBM Plex Mono", monospace',
-          fontSize: '8px',
+          fontSize: '12px',
           color: '#FDE047',
-          backgroundColor: 'rgba(10,13,18,0.75)',
-          padding: { x: 3, y: 1 },
+          backgroundColor: 'rgba(10,13,18,0.8)',
+          padding: { x: 6, y: 2 },
         })
         .setOrigin(0.5, 1)
-        .setDepth(960);
+        .setDepth(1960);
     } else {
       this.remoteSprite.setVisible(true);
+      this.remoteShadow?.setVisible(true);
       this.remoteLabel?.setText(data.name).setVisible(true);
     }
   }
@@ -162,48 +170,13 @@ export class RpgScene extends Phaser.Scene {
     if (!this.scene?.isActive()) return;
     const sp = target === 'local' ? this.player : this.remoteSprite;
     if (!sp || !sp.visible) return;
-    const txt = this.add.text(sp.x, sp.y - 18, emoji, { fontSize: '14px' }).setOrigin(0.5).setDepth(990);
+    const txt = this.add.text(sp.x, sp.y - 40, emoji, { fontSize: '26px' }).setOrigin(0.5).setDepth(1990);
     this.tweens.add({
       targets: txt,
-      y: sp.y - 34,
+      y: sp.y - 78,
       alpha: 0,
       duration: 1200,
       onComplete: () => txt.destroy(),
-    });
-  }
-
-  preload(): void {
-    this.load.spritesheet('sl_water', `${SL_BASE}/Tilesets/Water.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_grass', `${SL_BASE}/Tilesets/Grass.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_dirt', `${SL_BASE}/Tilesets/Tilled_Dirt.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_walls', `${SL_BASE}/Tilesets/Wooden_House_Walls_Tilset.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_chest', `${SL_BASE}/Objects/Chest.png`, {
-      frameWidth: 48,
-      frameHeight: 48,
-    });
-    this.load.spritesheet('sl_bridge', `${SL_BASE}/Objects/Wood_Bridge.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_biom', `${SL_BASE}/Objects/Basic_Grass_Biom_things.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
-    this.load.spritesheet('sl_chicken', `${SL_BASE}/Characters/Free%20Chicken%20Sprites.png`, {
-      frameWidth: 16,
-      frameHeight: 16,
     });
   }
 
@@ -214,35 +187,25 @@ export class RpgScene extends Phaser.Scene {
       [11, 19], [11, 20], [12, 19], [12, 20],
     ];
     bridgeCoords.forEach(([r, c]) => {
-      const sp = this.add.sprite(c * TILE_SIZE + 8, r * TILE_SIZE + 8, 'sl_bridge', 1).setDepth(2);
+      const sp = this.add.image(c * TILE_SIZE + HALF, r * TILE_SIZE + HALF, 'hd_bridge').setDepth(2);
       this.bridgeSprites.push(sp);
     });
   }
 
   private ensureAnimations(): void {
-    if (!this.anims.exists('sl_water_anim')) {
+    if (!this.anims.exists('hd_water_anim')) {
       this.anims.create({
-        key: 'sl_water_anim',
-        frames: this.anims.generateFrameNumbers('sl_water', { start: 0, end: 3 }),
-        frameRate: 4,
+        key: 'hd_water_anim',
+        frames: [{ key: 'hd_water_0' }, { key: 'hd_water_1' }, { key: 'hd_water_2' }],
+        frameRate: 3,
         repeat: -1,
       });
     }
-    if (!this.anims.exists('sl_chicken_anim')) {
-      this.anims.create({
-        key: 'sl_chicken_anim',
-        frames: this.anims.generateFrameNumbers('sl_chicken', { start: 0, end: 3 }),
-        frameRate: 4,
-        repeat: -1,
-      });
-    }
-
     this.ensureWalkAnims('hero');
   }
 
   private ensureWalkAnims(prefix: string): void {
     const dirs: AvatarDir[] = ['down', 'up', 'left', 'right'];
-
     dirs.forEach((dir) => {
       const animKey = `${prefix}_walk_${dir}`;
       if (this.anims.exists(animKey)) {
@@ -263,44 +226,41 @@ export class RpgScene extends Phaser.Scene {
   }
 
   create(): void {
-    registerPixelTextures(this, this.cfg.robotColor, this.cfg.animalType, this.cfg.avatar);
+    registerWorldArtHD(this, this.cfg.robotColor, this.cfg.animalType);
     registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
     this.ensureAnimations();
 
     const gateOpen = this.cfg.animalAwake || this.cfg.collectedSubs.length > 0;
     this.grid = buildWorldMap(this.cfg.bridgeOpen, gateOpen);
 
-    // Grass.png e 11x7 (11 colunas). Linha 1 col 1 = frame 12 (grama base), linha 5 = flores/detalhes
-    // Tilled_Dirt.png e 11x7. Frame 12 = terra base
-    // Wooden_House_Walls_Tilset.png e 5x3. Frame 6 = parede madeira, Frame 1 = piso/topo
+    // Renderizacao do mundo em resolucao nativa 48x48 HD
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
         const tid = this.grid[r][c];
-        const x = c * TILE_SIZE + 8;
-        const y = r * TILE_SIZE + 8;
+        const x = c * TILE_SIZE + HALF;
+        const y = r * TILE_SIZE + HALF;
 
         if (tid === 2 || tid === 6) {
-          const water = this.add.sprite(x, y, 'sl_water', 0).setDepth(0);
-          water.play('sl_water_anim');
+          const water = this.add.sprite(x, y, 'hd_water_0').setDepth(0);
+          water.play('hd_water_anim');
         } else if (tid === 1) {
-          this.add.image(x, y, 'sl_dirt', 12).setDepth(0);
+          this.add.image(x, y, 'hd_path').setDepth(0);
         } else if (tid === 4) {
           if (r === 9 && c === 5) {
-            this.add.image(x, y, 'sl_dirt', 12).setDepth(0);
-            this.gateSprite = this.add.image(x, y, 'sl_walls', 6).setTint(0xf59e0b).setDepth(y);
+            this.add.image(x, y, 'hd_path').setDepth(0);
+            this.gateSprite = this.add.image(x, y, 'hd_wall_gate').setDepth(y);
           } else {
-            this.add.image(x, y, 'sl_walls', 6).setDepth(y);
+            this.add.image(x, y, 'hd_wall').setDepth(y);
           }
         } else if (tid === 5) {
-          this.add.image(x, y, 'sl_walls', 1).setDepth(0);
+          this.add.image(x, y, 'hd_floor').setDepth(0);
         } else {
-          const decorRoll = (r * 7 + c * 13) % 19;
-          const grassFrame = decorRoll === 0 ? 55 : decorRoll === 1 ? 56 : decorRoll === 2 ? 60 : 12;
-          this.add.image(x, y, 'sl_grass', grassFrame).setDepth(0);
+          const v = (r * 7 + c * 13) % 10;
+          const grassKey = v === 0 ? 'hd_grass_2' : v === 1 ? 'hd_grass_3' : v % 2 === 0 ? 'hd_grass_1' : 'hd_grass_0';
+          this.add.image(x, y, grassKey).setDepth(0);
 
           if (tid === 3) {
-            // Arvore do Sprout Lands (Basic_Grass_Biom_things e 9x5)
-            this.add.image(x, y - 6, 'sl_biom', 0).setDepth(y);
+            this.add.image(x, y - 14, 'hd_tree').setDepth(y);
           }
         }
       }
@@ -310,38 +270,52 @@ export class RpgScene extends Phaser.Scene {
       this.spawnBridgeSprites();
     }
 
-    // Galinha animada passeando perto da clareira para dar vida ao mapa
-    const chicken = this.add.sprite(15 * TILE_SIZE + 8, 8 * TILE_SIZE + 8, 'sl_chicken', 0).setDepth(136);
-    chicken.play('sl_chicken_anim');
-
-    // Sucatas de robos decorando a Oficina Mecanica
+    // Bancadas e sucatas na Oficina Mecanica
+    this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 4, 'hd_workbench').setDepth(4 * TILE_SIZE + HALF);
     const scrapCoords: [number, number][] = [
-      [3, 4], [7, 8], [4, 8], [6, 4],
+      [3, 4], [7, 8], [4, 8], [7, 4],
     ];
     scrapCoords.forEach(([c, r]) => {
-      this.add.image(c * TILE_SIZE + 8, r * TILE_SIZE + 8, 'obj_scrap').setScale(0.6).setDepth(r * TILE_SIZE + 8);
+      this.add.image(c * TILE_SIZE + HALF, r * TILE_SIZE + HALF, 'hd_scrap').setDepth(r * TILE_SIZE + HALF);
     });
 
+    // Vagalumes / particulas suaves na floresta
+    this.add.particles(14 * TILE_SIZE, 9 * TILE_SIZE, 'hd_spark', {
+      x: { min: -280, max: 360 },
+      y: { min: -240, max: 240 },
+      speed: { min: 6, max: 18 },
+      lifespan: 2600,
+      alpha: { start: 0.65, end: 0 },
+      scale: { start: 0.7, end: 0.1 },
+      tint: [0xfde047, 0x38bdf8, 0xa7f3d0],
+      frequency: 240,
+    }).setDepth(1800);
+
     // Objetos, NPCs e Sub-itens colecionaveis do mundo RPG
-    const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string; frame?: number; scale?: number }[] = [
-      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master', scale: 0.72 },
-      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save', scale: 0.65 },
-      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'sl_chest', frame: this.cfg.animalAwake ? 4 : 0, scale: 0.85 },
-      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal', scale: 0.65 },
-      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal', scale: 0.65 },
-      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'sl_chest', frame: 0, scale: 0.85 },
-      { id: 'sub_gear', label: 'Sucata: Engrenagem (+25 ★)', col: 3, row: 5, tex: 'obj_subitem', scale: 0.8 },
-      { id: 'sub_cable', label: 'Sucata: Cabo de Cobre (+25 ★)', col: 13, row: 5, tex: 'obj_subitem', scale: 0.8 },
-      { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'obj_subitem', scale: 0.8 },
-      { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'obj_subitem', scale: 0.8 },
+    const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string; scale?: number }[] = [
+      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'hd_npc_master' },
+      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'hd_save' },
+      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: this.cfg.animalAwake ? 'hd_chest_open' : 'hd_chest_closed' },
+      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'hd_terminal' },
+      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'hd_terminal' },
+      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'hd_chest_closed' },
+      { id: 'sub_gear', label: 'Sucata: Engrenagem (+25 ★)', col: 3, row: 5, tex: 'hd_subitem' },
+      { id: 'sub_cable', label: 'Sucata: Cabo de Cobre (+25 ★)', col: 13, row: 5, tex: 'hd_subitem' },
+      { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'hd_subitem' },
+      { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'hd_subitem' },
     ];
 
     this.interactables = defs.map((d) => {
-      const sp = this.add.sprite(d.col * TILE_SIZE + 8, d.row * TILE_SIZE + 8, d.tex, d.frame ?? 0);
-      sp.setDepth(d.row * TILE_SIZE + 8);
+      const ox = d.col * TILE_SIZE + HALF;
+      const oy = d.row * TILE_SIZE + HALF;
+      if (d.id === 'master') {
+        this.add.image(ox, oy + 16, 'hd_shadow').setDepth(oy - 1);
+      }
+      const sp = this.add.sprite(ox, oy, d.tex);
+      sp.setDepth(oy);
       if (d.scale) sp.setScale(d.scale);
       if (d.id === 'save_point' || d.id.startsWith('sub_')) {
-        this.tweens.add({ targets: sp, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
+        this.tweens.add({ targets: sp, y: oy - 4, alpha: 0.72, duration: 750, yoyo: true, repeat: -1 });
       }
       if (d.id.startsWith('sub_') && this.cfg.collectedSubs.includes(d.id)) {
         sp.setVisible(false);
@@ -350,9 +324,10 @@ export class RpgScene extends Phaser.Scene {
     });
 
     // Animal Robotico encontrado entre as sucatas dentro da Oficina!
-    const botStartX = 6 * TILE_SIZE + 8;
-    const botStartY = 7 * TILE_SIZE + 8;
-    this.follower = this.add.sprite(botStartX, botStartY, 'animal_bot').setScale(0.8).setDepth(botStartY);
+    const botStartX = 6 * TILE_SIZE + HALF;
+    const botStartY = 7 * TILE_SIZE + HALF;
+    this.followerShadow = this.add.image(botStartX, botStartY + 16, 'hd_shadow').setDepth(botStartY - 1);
+    this.follower = this.add.sprite(botStartX, botStartY, 'hd_animal_bot').setDepth(botStartY);
     this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.78);
     this.interactables.push({
       id: 'animal_bot',
@@ -362,32 +337,35 @@ export class RpgScene extends Phaser.Scene {
       sprite: this.follower,
     });
 
-    // Jogador com Avatar Customizado HD (presenca maior no mundo!)
-    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'hero_down_0').setScale(0.85).setDepth(500);
+    // Jogador com Avatar Customizado HD em escala nativa
+    const startX = 5 * TILE_SIZE + HALF;
+    const startY = 7 * TILE_SIZE + HALF;
+    this.playerShadow = this.add.image(startX, startY + 18, 'hd_shadow').setDepth(startY - 1);
+    this.player = this.add.sprite(startX, startY, 'hero_down_0').setScale(1.12).setDepth(startY);
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     // Particulas de faisca no animal robotico enquanto desativado
-    this.sparkEmitter = this.add.particles(botStartX, botStartY, 'fx_spark', {
-      speed: { min: 10, max: 28 },
-      lifespan: 420,
-      scale: { start: 0.9, end: 0 },
+    this.sparkEmitter = this.add.particles(botStartX, botStartY, 'hd_spark', {
+      speed: { min: 22, max: 60 },
+      lifespan: 480,
+      scale: { start: 1.0, end: 0 },
       tint: [0xfde047, 0x38bdf8],
-      frequency: 260,
+      frequency: 240,
       emitting: !this.cfg.animalAwake,
-    }).setDepth(900);
+    }).setDepth(1900);
 
     // Balao flutuante (!) sobre objeto proximo
-    this.alertIcon = this.add.sprite(0, 0, 'ui_alert').setScale(0.55).setDepth(950).setVisible(false);
+    this.alertIcon = this.add.sprite(0, 0, 'hd_alert').setDepth(1950).setVisible(false);
     this.tweens.add({
       targets: this.alertIcon,
-      y: '+=3',
+      y: '+=6',
       duration: 380,
       yoyo: true,
       repeat: -1,
     });
 
-    // Camera zoom 2.6x para dar presenca ao personagem e ao mundo!
-    this.cameras.main.setZoom(2.6);
+    // Camera nativa 1.0x em 960x576 HD (sem zoom pixelado 16x16!)
+    this.cameras.main.setZoom(1.0);
     this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
@@ -407,7 +385,7 @@ export class RpgScene extends Phaser.Scene {
   }
 
   private canWalkTo(nx: number, ny: number): boolean {
-    const margin = 5;
+    const margin = 14;
     const points = [
       [nx - margin, ny - margin],
       [nx + margin, ny - margin],
@@ -436,7 +414,7 @@ export class RpgScene extends Phaser.Scene {
       else if (this.cursors.down.isDown || this.wasd?.s.isDown) vy = 1;
     }
 
-    const speed = (82 * delta) / 1000;
+    const speed = (210 * delta) / 1000;
     let moved = false;
 
     if (Math.abs(vx) > Math.abs(vy)) {
@@ -472,6 +450,8 @@ export class RpgScene extends Phaser.Scene {
       this.player.setTexture(`hero_${this.facing}_0`);
     }
 
+    this.playerShadow.setPosition(this.player.x, this.player.y + 18).setDepth(this.player.y - 1);
+
     // Seguidor (Chrono Trigger style!) quando acordado
     if (this.cfg.animalAwake && this.trail.length > 14) {
       const target = this.trail[this.trail.length - 1];
@@ -485,7 +465,10 @@ export class RpgScene extends Phaser.Scene {
     }
 
     this.player.setDepth(this.player.y);
-    if (this.follower) this.follower.setDepth(this.follower.y);
+    if (this.follower) {
+      this.follower.setDepth(this.follower.y);
+      this.followerShadow?.setPosition(this.follower.x, this.follower.y + 16).setDepth(this.follower.y - 1);
+    }
 
     // Emitir posicao para o modo Co-op (~16 Hz enquanto move ou ao parar)
     if (this.cfg.onMoveEmit) {
@@ -507,8 +490,9 @@ export class RpgScene extends Phaser.Scene {
       this.remoteSprite.x = Phaser.Math.Linear(this.remoteSprite.x, this.remoteTarget.x, 0.25);
       this.remoteSprite.y = Phaser.Math.Linear(this.remoteSprite.y, this.remoteTarget.y, 0.25);
       this.remoteSprite.setDepth(this.remoteSprite.y);
+      this.remoteShadow?.setPosition(this.remoteSprite.x, this.remoteSprite.y + 18).setDepth(this.remoteSprite.y - 1);
       if (this.remoteLabel) {
-        this.remoteLabel.setPosition(this.remoteSprite.x, this.remoteSprite.y - 16);
+        this.remoteLabel.setPosition(this.remoteSprite.x, this.remoteSprite.y - 34);
       }
       if (this.remoteTarget.moving) {
         this.remoteSprite.play(`peer_walk_${this.remoteTarget.dir}`, true);
@@ -524,9 +508,9 @@ export class RpgScene extends Phaser.Scene {
     for (const obj of this.interactables) {
       if (obj.id === 'animal_bot' && this.cfg.animalAwake) continue;
       if (obj.id.startsWith('sub_') && this.cfg.collectedSubs.includes(obj.id)) continue;
-      const ox = obj.col * TILE_SIZE + 8;
-      const oy = obj.row * TILE_SIZE + 8;
-      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, ox, oy) < 24) {
+      const ox = obj.col * TILE_SIZE + HALF;
+      const oy = obj.row * TILE_SIZE + HALF;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, ox, oy) < 62) {
         found = { id: obj.id, label: obj.label };
         foundPos = { x: ox, y: oy };
         break;
@@ -534,7 +518,7 @@ export class RpgScene extends Phaser.Scene {
     }
 
     if (foundPos && this.alertIcon) {
-      this.alertIcon.setPosition(foundPos.x, foundPos.y - 16).setVisible(true);
+      this.alertIcon.setPosition(foundPos.x, foundPos.y - 36).setVisible(true);
     } else if (this.alertIcon) {
       this.alertIcon.setVisible(false);
     }

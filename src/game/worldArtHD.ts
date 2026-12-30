@@ -1,0 +1,519 @@
+import Phaser from 'phaser';
+import { AnimalType } from '../types';
+
+function makeCanvas(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+  force = false
+): void {
+  if (scene.textures.exists(key)) {
+    if (!force) return;
+    scene.textures.remove(key);
+  }
+  const tex = scene.textures.createCanvas(key, w, h);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  draw(ctx);
+  tex.refresh();
+}
+
+export function registerWorldArtHD(
+  scene: Phaser.Scene,
+  robotColor: string,
+  animal: AnimalType
+): void {
+  const S = 48;
+
+  // 1. Grama HD (4 variantes sutis)
+  for (let v = 0; v < 4; v++) {
+    makeCanvas(scene, `hd_grass_${v}`, S, S, (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, S);
+      grad.addColorStop(0, '#1e4d38');
+      grad.addColorStop(1, '#19402e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, S, S);
+
+      // Textura organica de folhinhas
+      ctx.fillStyle = '#276347';
+      const tufts = [
+        [8, 12], [28, 8], [18, 30], [38, 34], [10, 40],
+      ];
+      tufts.forEach(([tx, ty], i) => {
+        const ox = (tx + v * 7) % 42;
+        const oy = (ty + v * 5) % 42;
+        ctx.fillRect(ox, oy, 2, 5);
+        ctx.fillRect(ox + 3, oy + 1, 2, 4);
+        if ((i + v) % 2 === 0) {
+          ctx.fillStyle = '#307856';
+          ctx.fillRect(ox - 2, oy + 2, 2, 3);
+          ctx.fillStyle = '#276347';
+        }
+      });
+
+      // Florzinhas na variante 2 e 3
+      if (v === 2) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(16, 18, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(15, 17, 2, 2);
+      } else if (v === 3) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(33, 25, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(14, 34, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  // 2. Caminho de Terra / Pedra Batida HD
+  makeCanvas(scene, 'hd_path', S, S, (ctx) => {
+    ctx.fillStyle = '#7c5d43';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#8b6a4e';
+    ctx.fillRect(2, 2, S - 4, S - 4);
+
+    // Pedrinhas arredondadas e textura
+    const stones = [
+      [10, 11, 7, 5, '#9d7a5b'],
+      [28, 9, 9, 6, '#6e5139'],
+      [18, 25, 10, 6, '#a58262'],
+      [34, 33, 8, 5, '#6e5139'],
+      [9, 36, 7, 5, '#9d7a5b'],
+    ] as const;
+    stones.forEach(([x, y, w, h, col]) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 2);
+      ctx.fill();
+    });
+  });
+
+  // 3. Agua Animada HD (3 frames)
+  for (let f = 0; f < 3; f++) {
+    makeCanvas(scene, `hd_water_${f}`, S, S, (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, S, S);
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(1, '#0369a1');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, S, S);
+
+      // Margem sutil de brilho e ondas animadas
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      const shift = f * 6;
+      for (let row = 0; row < 3; row++) {
+        const y = 10 + row * 14;
+        const x = ((row * 13 + shift) % 24) + 4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 7, y - 3, x + 14, y);
+        ctx.stroke();
+      }
+    });
+  }
+
+  // 4. Piso da Oficina Mecanica HD
+  makeCanvas(scene, 'hd_floor', S, S, (ctx) => {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#263348';
+    ctx.fillRect(2, 2, S - 4, S - 4);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0.75, 0.75, S - 1.5, S - 1.5);
+
+    // Parafusos nos cantos da placa metalica
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(4, 4, 2, 2);
+    ctx.fillRect(S - 6, 4, 2, 2);
+    ctx.fillRect(4, S - 6, 2, 2);
+    ctx.fillRect(S - 6, S - 6, 2, 2);
+  });
+
+  // 5. Parede da Oficina HD (industrial madeira + aco + janela azul)
+  makeCanvas(scene, 'hd_wall', S, S, (ctx) => {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, S, S);
+    // Faixa superior metalica
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, S, 14);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, 0, S, 3);
+    // Revestimento inferior escuro
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 34, S, 14);
+    // Detalhe neon L2F
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(8, 20, S - 16, 6);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(10, 21, S - 20, 2);
+  });
+
+  // 6. Portao trancado da Oficina (com listras amarelas)
+  makeCanvas(scene, 'hd_wall_gate', S, S, (ctx) => {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#f59e0b';
+    for (let i = -S; i < S * 2; i += 14) {
+      ctx.beginPath();
+      ctx.moveTo(i, S);
+      ctx.lineTo(i + 7, S);
+      ctx.lineTo(i + 22, 0);
+      ctx.lineTo(i + 15, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(14, 14, 20, 20);
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(24, 22, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(22, 24, 4, 6);
+  });
+
+  // 7. Ponte de Madeira & Luzes LED HD
+  makeCanvas(scene, 'hd_bridge', S, S, (ctx) => {
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(0, 0, S, S);
+    // Trilhos laterais
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(0, 0, S, 6);
+    ctx.fillRect(0, S - 6, S, 6);
+    // Tabuas
+    for (let x = 2; x < S; x += 11) {
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(x, 4, 9, S - 8);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(x + 1, 6, 7, S - 12);
+    }
+    // Fita LED ciano indicando ponte ativada (binario 1)
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 5, S, 2);
+    ctx.fillRect(0, S - 7, S, 2);
+  });
+
+  // 8. Arvore Luxuosa HD (72x84)
+  makeCanvas(scene, 'hd_tree', 72, 84, (ctx) => {
+    // Sombra no chao
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(36, 74, 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tronco
+    ctx.fillStyle = '#5c3a21';
+    ctx.beginPath();
+    ctx.roundRect(28, 46, 16, 28, 4);
+    ctx.fill();
+    ctx.fillStyle = '#784c2c';
+    ctx.fillRect(31, 48, 5, 24);
+
+    // Copa multicamadas
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.arc(36, 36, 26, 0, Math.PI * 2);
+    ctx.arc(20, 42, 16, 0, Math.PI * 2);
+    ctx.arc(52, 42, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#166534';
+    ctx.beginPath();
+    ctx.arc(36, 30, 22, 0, Math.PI * 2);
+    ctx.arc(22, 36, 13, 0, Math.PI * 2);
+    ctx.arc(50, 36, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(32, 22, 13, 0, Math.PI * 2);
+    ctx.arc(44, 26, 9, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 9. Bancada de Trabalho da Oficina (96x48)
+  makeCanvas(scene, 'hd_workbench', 96, 48, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(4, 38, 88, 8);
+    // Mesa
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.roundRect(4, 14, 88, 26, 4);
+    ctx.fill();
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(6, 16, 84, 16);
+    // Monitor azul
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(14, 4, 26, 18);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(17, 7, 20, 11);
+    // Planta / blueprint
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(48, 19, 22, 12);
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(51, 21, 16, 8);
+    // Chave inglesa
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(76, 20, 10, 4);
+  });
+
+  // 10. Sucata de Robos HD (48x48)
+  makeCanvas(scene, 'hd_scrap', S, S, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(24, 36, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Chapa metalica quebrada
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.roundRect(8, 22, 22, 14, 3);
+    ctx.fill();
+    // Engrenagem enferrujada
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.arc(30, 24, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(30, 24, 3, 0, Math.PI * 2);
+    ctx.fill();
+    // Fios de cobre
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, 32);
+    ctx.quadraticCurveTo(20, 40, 34, 34);
+    ctx.stroke();
+  });
+
+  // 11. Bau de Energia HD (fechado e aberto)
+  [false, true].forEach((opened) => {
+    makeCanvas(scene, opened ? 'hd_chest_open' : 'hd_chest_closed', S, S, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(24, 40, 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.roundRect(8, opened ? 18 : 14, 32, opened ? 22 : 26, 4);
+      ctx.fill();
+
+      ctx.fillStyle = opened ? '#38bdf8' : '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(10, opened ? 14 : 16, 28, 10, 3);
+      ctx.fill();
+
+      // Moldura dourada
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(9, opened ? 19 : 15, 30, opened ? 20 : 24);
+
+      if (!opened) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(21, 23, 6, 7);
+      }
+    });
+  });
+
+  // 12. Terminal Tecnologico HD (48x48)
+  makeCanvas(scene, 'hd_terminal', S, S, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(24, 42, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pedestal
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(12, 8, 24, 34, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(12, 8, 24, 34);
+    // Tela brilhante
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(15, 12, 18, 14);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(17, 15, 10, 2);
+    ctx.fillRect(17, 19, 14, 2);
+    // Botoes
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(16, 30, 5, 4);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(24, 30, 5, 4);
+  });
+
+  // 13. Cristal Save Point HD (48x48)
+  makeCanvas(scene, 'hd_save', S, S, (ctx) => {
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+    ctx.beginPath();
+    ctx.arc(24, 26, 20, 0, Math.PI * 2);
+    ctx.fill();
+    // Cristal losango
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.moveTo(24, 6);
+    ctx.lineTo(36, 24);
+    ctx.lineTo(24, 42);
+    ctx.lineTo(12, 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath();
+    ctx.moveTo(24, 10);
+    ctx.lineTo(30, 24);
+    ctx.lineTo(24, 34);
+    ctx.lineTo(18, 24);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // 14. Sub-item colecionavel (36x36)
+  makeCanvas(scene, 'hd_subitem', 36, 36, (ctx) => {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.beginPath();
+    ctx.arc(18, 18, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(18, 18, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ca8a04';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(15, 15, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 15. Mestre da Oficina HD (48x48)
+  makeCanvas(scene, 'hd_npc_master', S, S, (ctx) => {
+    // Cabeca
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(24, 16, 9, 0, Math.PI * 2);
+    ctx.fill();
+    // Oculos de solda
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(14, 10, 20, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(16, 11, 6, 4);
+    ctx.fillRect(26, 11, 6, 4);
+    // Macacao azul
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.roundRect(14, 25, 20, 16, 4);
+    ctx.fill();
+    // Barba branca/cinza
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(18, 20, 12, 5);
+    // Chave na mao
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(34, 26, 5, 12);
+  });
+
+  // 16. Animal Robotico HD (48x48, muda com animal e robotColor)
+  makeCanvas(
+    scene,
+    'hd_animal_bot',
+    S,
+    S,
+    (ctx) => {
+      // Corpo base
+      ctx.fillStyle = robotColor;
+      ctx.beginPath();
+      ctx.roundRect(12, 18, 24, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Orelhas / asas especificas
+      ctx.fillStyle = '#cbd5e1';
+      if (animal === 'dog') {
+        ctx.fillRect(9, 14, 5, 10);
+        ctx.fillRect(34, 14, 5, 10);
+      } else if (animal === 'cat') {
+        ctx.beginPath();
+        ctx.moveTo(13, 18); ctx.lineTo(17, 9); ctx.lineTo(21, 18);
+        ctx.moveTo(27, 18); ctx.lineTo(31, 9); ctx.lineTo(35, 18);
+        ctx.fill();
+      } else if (animal === 'mouse') {
+        ctx.beginPath();
+        ctx.arc(14, 14, 6, 0, Math.PI * 2);
+        ctx.arc(34, 14, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (animal === 'frog') {
+        ctx.fillStyle = robotColor;
+        ctx.beginPath();
+        ctx.arc(16, 15, 5, 0, Math.PI * 2);
+        ctx.arc(32, 15, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (animal === 'bird') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(21, 24); ctx.lineTo(27, 24); ctx.lineTo(24, 30);
+        ctx.fill();
+      }
+
+      // Visor e olhos brilhantes
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(15, 21, 18, 8, 3);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(18, 23, 4, 4);
+      ctx.fillRect(26, 23, 4, 4);
+
+      // Antena
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, 18);
+      ctx.lineTo(24, 10);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(24, 9, 3, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    true
+  );
+
+  // 17. Sombra suave, Balao (!) e Faisca
+  makeCanvas(scene, 'hd_shadow', 34, 14, (ctx) => {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(17, 7, 15, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_alert', 28, 28, (ctx) => {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.roundRect(4, 2, 20, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(12, 5, 4, 9);
+    ctx.fillRect(12, 16, 4, 3);
+  });
+
+  makeCanvas(scene, 'hd_spark', 10, 10, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(5, 5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}

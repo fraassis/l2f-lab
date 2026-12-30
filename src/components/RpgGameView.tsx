@@ -213,9 +213,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: containerRef.current,
-      width: 640,
-      height: 384,
-      pixelArt: true,
+      width: 960,
+      height: 576,
+      pixelArt: false,
+      antialias: true,
       backgroundColor: '#0A0D12',
       scale: {
         mode: Phaser.Scale.FIT,
