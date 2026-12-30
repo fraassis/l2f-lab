@@ -105,9 +105,9 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
     } else if (ev.id === 'save_point') {
       onSavePoint();
       setDialog({
-        speaker: 'Save Point L²F',
+        speaker: 'Ponto de Salvamento (Save Point)',
         portrait: '✨',
-        text: 'Progresso sincronizado com segurança! Sempre que quiser salvar a aventura ou ver o Diário Pai & Filho, passe por aqui.',
+        text: 'Progresso guardado com segurança! Nos jogos, chamamos isso de Save Point ("ponto de salvamento"): assim você nunca perde suas conquistas.',
       });
     } else if (ev.id === 'chest_energy') {
       const ch = CHAPTERS[0];

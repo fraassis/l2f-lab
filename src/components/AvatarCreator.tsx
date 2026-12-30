@@ -216,7 +216,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
           </button>
         </div>
 
-        <span className="field-label">Animal Robótico Companheiro (Start da História)</span>
+        <span className="field-label">Animal Robótico Companheiro (Início da História)</span>
         <div className="animal-grid">
           {ANIMALS.map((a) => (
             <button

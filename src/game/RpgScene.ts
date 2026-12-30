@@ -119,7 +119,7 @@ export class RpgScene extends Phaser.Scene {
     // Objetos e NPCs do mundo RPG
     const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string }[] = [
       { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master' },
-      { id: 'save_point', label: 'Save Point (Nuvem)', col: 7, row: 5, tex: 'obj_save' },
+      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save' },
       { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'obj_chest' },
       { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal' },
       { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal' },

@@ -11,7 +11,7 @@ const QUESTIONS = [
     prompt: 'Qual cor completa o padrão? 🔵  🟡  🔵  🟡  🔵  ___',
     options: ['🔵 Azul', '🟡 Amarelo', '🟢 Verde'],
     answer: 1,
-    tip: 'Padrões repetidos ajudam o computador a usar Loops!',
+    tip: 'Padrões repetidos ajudam o computador a usar Repetições (Loops — fazer algo várias vezes)!',
   },
   {
     prompt: 'SE estiver chovendo muito, ENTÃO o robô precisa de...',

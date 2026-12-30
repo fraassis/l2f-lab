@@ -142,7 +142,7 @@ export const CHAPTERS: ChapterDef[] = [
       'Sensores são os "olhos e ouvidos" das máquinas: medem luz, distância e som!',
       'Quando um programa erra o caminho, chamamos o erro de BUG — e consertar se chama Debug!',
     ],
-    concept: 'Lógica Condicional & Debug',
+    concept: 'Lógica e Conserto de Erros (Debug)',
     xpReward: 100,
     storyChoices: [
       'O sensor funcionou e o robô desviou de uma pedra sozinho!',
@@ -179,9 +179,9 @@ export const BADGES: BadgeDef[] = [
 ];
 
 export function getLevelInfo(xp: number): { level: number; label: string; nextXp: number } {
-  if (xp >= 400) return { level: 5, label: 'LVL 05 · MESTRE L²F', nextXp: 500 };
-  if (xp >= 300) return { level: 4, label: 'LVL 04 · COMANDANTE', nextXp: 400 };
-  if (xp >= 200) return { level: 3, label: 'LVL 03 · ENGENHEIRO', nextXp: 300 };
-  if (xp >= 100) return { level: 2, label: 'LVL 02 · PILOTO', nextXp: 200 };
-  return { level: 1, label: 'LVL 01 · APRENDIZ', nextXp: 100 };
+  if (xp >= 400) return { level: 5, label: 'NÍVEL 05 · MESTRE L²F', nextXp: 500 };
+  if (xp >= 300) return { level: 4, label: 'NÍVEL 04 · COMANDANTE', nextXp: 400 };
+  if (xp >= 200) return { level: 3, label: 'NÍVEL 03 · ENGENHEIRO', nextXp: 300 };
+  if (xp >= 100) return { level: 2, label: 'NÍVEL 02 · PILOTO', nextXp: 200 };
+  return { level: 1, label: 'NÍVEL 01 · APRENDIZ', nextXp: 100 };
 }
