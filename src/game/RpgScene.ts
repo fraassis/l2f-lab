@@ -6,7 +6,18 @@ import { registerPixelTextures } from './pixelSprites';
 import { registerCharacterTextures } from './characterAdapter';
 
 export interface RpgInteractEvent {
-  id: 'master' | 'save_point' | 'chest_energy' | 'animal_bot' | 'bridge_panel' | 'logic_terminal' | 'pixel_terminal';
+  id:
+    | 'master'
+    | 'save_point'
+    | 'chest_energy'
+    | 'animal_bot'
+    | 'bridge_panel'
+    | 'logic_terminal'
+    | 'pixel_terminal'
+    | 'sub_gear'
+    | 'sub_cable'
+    | 'sub_bolt'
+    | 'sub_disk';
   label: string;
 }
 
@@ -25,6 +36,7 @@ export interface RpgSceneConfig {
   avatar: AvatarConfig;
   bridgeOpen: boolean;
   animalAwake: boolean;
+  collectedSubs: string[];
   onInteract: (ev: RpgInteractEvent) => void;
   onNearbyChange: (ev: RpgInteractEvent | null) => void;
   onMoveEmit?: (st: { x: number; y: number; dir: AvatarDir; moving: boolean }) => void;
@@ -44,6 +56,7 @@ export class RpgScene extends Phaser.Scene {
   private cfg: RpgSceneConfig;
   private grid: TileId[][] = [];
   private bridgeSprites: Phaser.GameObjects.Sprite[] = [];
+  private gateSprite?: Phaser.GameObjects.Image;
   private player!: Phaser.GameObjects.Sprite;
   private follower!: Phaser.GameObjects.Sprite;
   private trail: { x: number; y: number }[] = [];
@@ -77,13 +90,28 @@ export class RpgScene extends Phaser.Scene {
     }
   }
 
-  public updateWorldState(bridgeOpen: boolean, animalAwake: boolean): void {
+  public updateWorldState(bridgeOpen: boolean, animalAwake: boolean, collectedSubs: string[] = []): void {
     const prevBridge = this.cfg.bridgeOpen;
     this.cfg.bridgeOpen = bridgeOpen;
     this.cfg.animalAwake = animalAwake;
+    this.cfg.collectedSubs = collectedSubs;
+
+    const gateOpen = animalAwake || collectedSubs.length > 0;
+    if (this.scene.isActive()) {
+      this.grid = buildWorldMap(bridgeOpen, gateOpen);
+      if (gateOpen && this.gateSprite) {
+        this.gateSprite.destroy();
+        this.gateSprite = undefined;
+      }
+      // Esconder sub-itens ja coletados
+      this.interactables.forEach((obj) => {
+        if (obj.id.startsWith('sub_') && collectedSubs.includes(obj.id)) {
+          obj.sprite?.setVisible(false);
+        }
+      });
+    }
 
     if (!prevBridge && bridgeOpen && this.scene.isActive()) {
-      this.grid = buildWorldMap(true);
       this.spawnBridgeSprites();
     }
 
@@ -113,7 +141,7 @@ export class RpgScene extends Phaser.Scene {
     }
 
     if (!this.remoteSprite) {
-      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(0.58).setDepth(data.y);
+      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(0.85).setDepth(data.y);
       this.remoteLabel = this.add
         .text(data.x, data.y - 16, data.name, {
           fontFamily: '"IBM Plex Mono", monospace',
@@ -239,7 +267,8 @@ export class RpgScene extends Phaser.Scene {
     registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
     this.ensureAnimations();
 
-    this.grid = buildWorldMap(this.cfg.bridgeOpen);
+    const gateOpen = this.cfg.animalAwake || this.cfg.collectedSubs.length > 0;
+    this.grid = buildWorldMap(this.cfg.bridgeOpen, gateOpen);
 
     // Grass.png e 11x7 (11 colunas). Linha 1 col 1 = frame 12 (grama base), linha 5 = flores/detalhes
     // Tilled_Dirt.png e 11x7. Frame 12 = terra base
@@ -256,7 +285,12 @@ export class RpgScene extends Phaser.Scene {
         } else if (tid === 1) {
           this.add.image(x, y, 'sl_dirt', 12).setDepth(0);
         } else if (tid === 4) {
-          this.add.image(x, y, 'sl_walls', 6).setDepth(y);
+          if (r === 9 && c === 5) {
+            this.add.image(x, y, 'sl_dirt', 12).setDepth(0);
+            this.gateSprite = this.add.image(x, y, 'sl_walls', 6).setTint(0xf59e0b).setDepth(y);
+          } else {
+            this.add.image(x, y, 'sl_walls', 6).setDepth(y);
+          }
         } else if (tid === 5) {
           this.add.image(x, y, 'sl_walls', 1).setDepth(0);
         } else {
@@ -280,41 +314,56 @@ export class RpgScene extends Phaser.Scene {
     const chicken = this.add.sprite(15 * TILE_SIZE + 8, 8 * TILE_SIZE + 8, 'sl_chicken', 0).setDepth(136);
     chicken.play('sl_chicken_anim');
 
-    // Objetos e NPCs do mundo RPG
+    // Sucatas de robos decorando a Oficina Mecanica
+    const scrapCoords: [number, number][] = [
+      [3, 4], [7, 8], [4, 8], [6, 4],
+    ];
+    scrapCoords.forEach(([c, r]) => {
+      this.add.image(c * TILE_SIZE + 8, r * TILE_SIZE + 8, 'obj_scrap').setScale(0.6).setDepth(r * TILE_SIZE + 8);
+    });
+
+    // Objetos, NPCs e Sub-itens colecionaveis do mundo RPG
     const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string; frame?: number; scale?: number }[] = [
-      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master', scale: 0.55 },
-      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save', scale: 0.55 },
-      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'sl_chest', frame: this.cfg.animalAwake ? 4 : 0, scale: 0.75 },
-      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal', scale: 0.55 },
-      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal', scale: 0.55 },
-      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'sl_chest', frame: 0, scale: 0.75 },
+      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'npc_master', scale: 0.72 },
+      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'obj_save', scale: 0.65 },
+      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: 'sl_chest', frame: this.cfg.animalAwake ? 4 : 0, scale: 0.85 },
+      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'obj_terminal', scale: 0.65 },
+      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'obj_terminal', scale: 0.65 },
+      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'sl_chest', frame: 0, scale: 0.85 },
+      { id: 'sub_gear', label: 'Sucata: Engrenagem (+25 ★)', col: 3, row: 5, tex: 'obj_subitem', scale: 0.8 },
+      { id: 'sub_cable', label: 'Sucata: Cabo de Cobre (+25 ★)', col: 13, row: 5, tex: 'obj_subitem', scale: 0.8 },
+      { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'obj_subitem', scale: 0.8 },
+      { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'obj_subitem', scale: 0.8 },
     ];
 
     this.interactables = defs.map((d) => {
       const sp = this.add.sprite(d.col * TILE_SIZE + 8, d.row * TILE_SIZE + 8, d.tex, d.frame ?? 0);
       sp.setDepth(d.row * TILE_SIZE + 8);
       if (d.scale) sp.setScale(d.scale);
-      if (d.id === 'save_point') {
-        this.tweens.add({ targets: sp, alpha: 0.65, duration: 700, yoyo: true, repeat: -1 });
+      if (d.id === 'save_point' || d.id.startsWith('sub_')) {
+        this.tweens.add({ targets: sp, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
+      }
+      if (d.id.startsWith('sub_') && this.cfg.collectedSubs.includes(d.id)) {
+        sp.setVisible(false);
       }
       return { id: d.id, label: d.label, col: d.col, row: d.row, sprite: sp };
     });
 
-    // Animal Robotico na clareira
-    const botStartX = 13 * TILE_SIZE + 8;
-    const botStartY = 5 * TILE_SIZE + 8;
-    this.follower = this.add.sprite(botStartX, botStartY, 'animal_bot').setScale(0.6).setDepth(botStartY);
+    // Animal Robotico encontrado entre as sucatas dentro da Oficina!
+    const botStartX = 6 * TILE_SIZE + 8;
+    const botStartY = 7 * TILE_SIZE + 8;
+    this.follower = this.add.sprite(botStartX, botStartY, 'animal_bot').setScale(0.8).setDepth(botStartY);
     this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.78);
     this.interactables.push({
       id: 'animal_bot',
-      label: 'Examinar Animal Robótico',
-      col: 13,
-      row: 5,
+      label: 'Examinar Robô na Sucata',
+      col: 6,
+      row: 7,
       sprite: this.follower,
     });
 
-    // Jogador com Avatar Customizado HD (48x48, 4 direcoes, 3 frames!)
-    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'hero_down_0').setScale(0.58).setDepth(500);
+    // Jogador com Avatar Customizado HD (presenca maior no mundo!)
+    this.player = this.add.sprite(5 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, 'hero_down_0').setScale(0.85).setDepth(500);
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     // Particulas de faisca no animal robotico enquanto desativado
@@ -337,8 +386,8 @@ export class RpgScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    // Camera zoom 2x para pixel art nitida estilo SNES!
-    this.cameras.main.setZoom(2);
+    // Camera zoom 2.6x para dar presenca ao personagem e ao mundo!
+    this.cameras.main.setZoom(2.6);
     this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
@@ -474,6 +523,7 @@ export class RpgScene extends Phaser.Scene {
     let foundPos: { x: number; y: number } | null = null;
     for (const obj of this.interactables) {
       if (obj.id === 'animal_bot' && this.cfg.animalAwake) continue;
+      if (obj.id.startsWith('sub_') && this.cfg.collectedSubs.includes(obj.id)) continue;
       const ox = obj.col * TILE_SIZE + 8;
       const oy = obj.row * TILE_SIZE + 8;
       if (Phaser.Math.Distance.Between(this.player.x, this.player.y, ox, oy) < 24) {

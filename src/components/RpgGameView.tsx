@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { AnimalDef, CHAPTERS, ChapterDef } from '../data/story';
+import { AnimalDef, CHAPTERS, ChapterDef, PRELUDE_STORY, SUB_ITEMS } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
 import { AvatarDir } from '../game/avatarPainter';
 import { playTone, startAmbientMusic, stopAmbientMusic } from '../lib/sound';
@@ -17,8 +17,10 @@ interface RpgGameViewProps {
   robotColor: string;
   avatar: AvatarConfig;
   completedKeys: string[];
+  collectedSubs: string[];
   soundOn: boolean;
   onSelectChapter: (ch: ChapterDef) => void;
+  onCollectSubItem: (subKey: string, xp: number) => void;
   onSavePoint: () => void;
 }
 
@@ -37,8 +39,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   robotColor,
   avatar,
   completedKeys,
+  collectedSubs,
   soundOn,
   onSelectChapter,
+  onCollectSubItem,
   onSavePoint,
 }) => {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -48,7 +52,16 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const myPeerIdRef = useRef<string>(crypto.randomUUID());
 
   const [nearby, setNearby] = useState<RpgInteractEvent | null>(null);
-  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(() => {
+    if (completedKeys.length === 0 && collectedSubs.length === 0) {
+      return {
+        speaker: 'Prelúdio · Oficina de Sucatas',
+        portrait: '🔧',
+        text: PRELUDE_STORY,
+      };
+    }
+    return null;
+  });
   const [showTouchPad, setShowTouchPad] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   );
@@ -176,6 +189,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       avatar,
       bridgeOpen,
       animalAwake,
+      collectedSubs,
       onNearbyChange: (ev) => setNearby(ev),
       onInteract: (ev) => handleInteract(ev),
       onMoveEmit: (st) => {
@@ -219,15 +233,29 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   }, [animal.type, robotColor, avatar]);
 
   useEffect(() => {
-    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake);
-  }, [bridgeOpen, animalAwake]);
+    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake, collectedSubs);
+  }, [bridgeOpen, animalAwake, collectedSubs]);
 
   function handleInteract(ev: RpgInteractEvent) {
+    if (ev.id.startsWith('sub_')) {
+      const item = SUB_ITEMS.find((s) => s.key === ev.id);
+      if (item && !collectedSubs.includes(item.key)) {
+        playTone(660, 120, soundOn);
+        onCollectSubItem(item.key, item.xp);
+        setDialog({
+          speaker: `Sub-quest · ${item.icon} ${item.name}`,
+          portrait: item.icon,
+          text: `Você encontrou ${item.name} (+${item.xp} ★)! ${item.fact} (O portão da Oficina agora está liberado!)`,
+        });
+      }
+      return;
+    }
+
     if (ev.id === 'master') {
       setDialog({
         speaker: 'Mestre da Oficina',
         portrait: '🧑‍🔧',
-        text: `Bem-vindo à Oficina L²F! Procure o baú aqui perto para pegar a Célula de Energia, depois vá ao Norte acordar o ${animal.label} (${robotName}) e abra a Ponte dos 0 e 1 a Leste!`,
+        text: `Bem-vindo à Oficina de Sucatas L²F! Colete uma peça brilhando para abrir o portão, pegue a Célula de Energia no baú e traga o ${animal.label} (${robotName}) de volta à vida!`,
       });
     } else if (ev.id === 'save_point') {
       onSavePoint();

@@ -12,6 +12,48 @@ export interface AnimalDef {
   startStory: string;
 }
 
+export interface SubItemDef {
+  key: string;
+  icon: string;
+  name: string;
+  xp: number;
+  fact: string;
+}
+
+export const PRELUDE_STORY =
+  'Vocês descobriram uma antiga Oficina Mecânica cheia de sucatas de robôs. Entre engrenagens e fios soltos, um pequeno robô especial ainda pisca uma luz fraca — ele pode voltar à vida com a ajuda da dupla!';
+
+export const SUB_ITEMS: SubItemDef[] = [
+  {
+    key: 'sub_gear',
+    icon: '⚙️',
+    name: 'Engrenagem de Bronze',
+    xp: 25,
+    fact: 'Engrenagens transmitem força e movimento para os braços e patas de um robô!',
+  },
+  {
+    key: 'sub_cable',
+    icon: '🔌',
+    name: 'Cabo de Cobre',
+    xp: 25,
+    fact: 'Fios de cobre levam eletricidade e sinais digitais de um ponto ao outro.',
+  },
+  {
+    key: 'sub_bolt',
+    icon: '🔩',
+    name: 'Parafuso de Titânio',
+    xp: 25,
+    fact: 'Parafusos prendem as peças firmes para o robô não desmontar quando anda!',
+  },
+  {
+    key: 'sub_disk',
+    icon: '💾',
+    name: 'Disquete Antigo',
+    xp: 25,
+    fact: 'Antes dos pendrives e da nuvem, as pessoas guardavam jogos e códigos em disquetes!',
+  },
+];
+
 export interface ChapterDef {
   number: number;
   key: string;

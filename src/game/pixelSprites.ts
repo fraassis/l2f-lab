@@ -372,4 +372,43 @@ export function registerPixelTextures(
     { O: '#0B1120', W: '#FEF08A', Y: '#F59E0B' },
     2
   );
+
+  // Sucata de robo para decorar a Oficina Mecanica
+  drawPixelGrid(
+    scene,
+    'obj_scrap',
+    [
+      '................',
+      '...OOOO..OOOO...',
+      '..OSSSSOOSSSSO..',
+      '..OSDDSSSSDDSSO.',
+      '...OOOOOOOOOO...',
+      '..OOYYYYYYYYOO..',
+      '.OYYSSSSSSSSYYO.',
+      '.OYYSSDDDDSSYYO.',
+      '..OOOOOOOOOOOO..',
+      '....OO....OO....',
+      '................',
+    ],
+    { O: '#0B1120', S: '#64748B', D: '#334155', Y: '#D97706' },
+    2
+  );
+
+  // Sub-item brilhante colecionavel
+  drawPixelGrid(
+    scene,
+    'obj_subitem',
+    [
+      '......YYYY......',
+      '....YYAAAAYY....',
+      '...YAAWWWWAAY...',
+      '..YAAWCCCCWAAY..',
+      '..YAAWCCCCWAAY..',
+      '...YAAWWWWAAY...',
+      '....YYAAAAYY....',
+      '......YYYY......',
+    ],
+    { Y: '#F59E0B', A: '#FDE047', W: '#FFFFFF', C: '#38BDF8' },
+    2
+  );
 }

@@ -42,6 +42,7 @@ export default function App() {
   const [progress, setProgress] = useState<ChapterProgress[]>([]);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [badges, setBadges] = useState<string[]>([]);
+  const [collectedSubs, setCollectedSubs] = useState<string[]>([]);
 
   const [activeChapterIdx, setActiveChapterIdx] = useState<number | null>(null);
   const [view, setView] = useState<ViewTab>('adventure');
@@ -89,6 +90,7 @@ export default function App() {
         if (Array.isArray(parsed.progress)) setProgress(parsed.progress);
         if (Array.isArray(parsed.journal)) setJournal(parsed.journal);
         if (Array.isArray(parsed.badges)) setBadges(parsed.badges);
+        if (Array.isArray(parsed.collectedSubs)) setCollectedSubs(parsed.collectedSubs);
       }
     } catch {
       // ignore
@@ -99,7 +101,8 @@ export default function App() {
     nextExplorer: Explorer,
     nextProgress: ChapterProgress[],
     nextJournal: JournalEntry[],
-    nextBadges: string[]
+    nextBadges: string[],
+    nextSubs: string[] = collectedSubs
   ) {
     try {
       localStorage.setItem(
@@ -109,6 +112,7 @@ export default function App() {
           progress: nextProgress,
           journal: nextJournal,
           badges: nextBadges,
+          collectedSubs: nextSubs,
         })
       );
     } catch {
@@ -163,6 +167,41 @@ export default function App() {
       setProgress((progData as ChapterProgress[]) ?? []);
       setJournal((jourData as JournalEntry[]) ?? []);
       setBadges((badgeData ?? []).map((b: { badge_key: string }) => b.badge_key));
+      setCollectedSubs(
+        ((progData as ChapterProgress[]) ?? [])
+          .filter((p) => p.mission_key.startsWith('sub_') && p.completed)
+          .map((p) => p.mission_key)
+      );
+    }
+  }
+
+  async function handleCollectSubItem(subKey: string, xp: number) {
+    if (collectedSubs.includes(subKey)) return;
+    const nextSubs = [...collectedSubs, subKey];
+    const nextExplorer = { ...explorer, xp: explorer.xp + xp };
+    setCollectedSubs(nextSubs);
+    setExplorer(nextExplorer);
+
+    if (session && supabase) {
+      await Promise.all([
+        supabase.from('explorers').update({ xp: nextExplorer.xp, updated_at: new Date().toISOString() }).eq('id', explorer.id),
+        supabase.from('chapter_progress').upsert(
+          {
+            user_id: session.user.id,
+            explorer_id: explorer.id,
+            chapter_key: 'sub_quests',
+            mission_key: subKey,
+            completed: true,
+            attempts: 1,
+            first_try: true,
+            xp_earned: xp,
+            completed_at: new Date().toISOString(),
+          },
+          { onConflict: 'explorer_id,mission_key' }
+        ),
+      ]);
+    } else {
+      saveLocalData(nextExplorer, progress, journal, badges, nextSubs);
     }
   }
 
@@ -492,8 +531,10 @@ export default function App() {
                 robotColor={explorer.robot_color}
                 avatar={explorer.avatar_config}
                 completedKeys={completedKeys}
+                collectedSubs={collectedSubs}
                 soundOn={soundOn}
                 onSelectChapter={(ch) => setActiveChapterIdx(ch.number - 1)}
+                onCollectSubItem={handleCollectSubItem}
                 onSavePoint={() => {
                   if (!session) saveLocalData(explorer, progress, journal, badges);
                 }}

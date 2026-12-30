@@ -7,7 +7,7 @@ export const MAP_ROWS = 20;
 // 4 = Parede Oficina (bloqueia) | 5 = Piso Oficina | 6 = Ponte de Madeira
 export type TileId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-export function buildWorldMap(bridgeOpen: boolean): TileId[][] {
+export function buildWorldMap(bridgeOpen: boolean, gateOpen = true): TileId[][] {
   const map: TileId[][] = Array.from({ length: MAP_ROWS }, () =>
     Array.from({ length: MAP_COLS }, () => 0 as TileId)
   );
@@ -28,8 +28,8 @@ export function buildWorldMap(bridgeOpen: boolean): TileId[][] {
       map[r][c] = isBorder ? 4 : 5;
     }
   }
-  // Porta da oficina
-  map[9][5] = 1;
+  // Porta da oficina (so abre apos pegar o primeiro item ou energia!)
+  map[9][5] = gateOpen ? 1 : 4;
 
   // Caminho principal da oficina ate a clareira e ate o rio
   for (let r = 9; r <= 12; r++) map[r][5] = 1;
