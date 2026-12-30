@@ -486,6 +486,7 @@ export default function App() {
           <>
             {!activeChapter ? (
               <RpgGameView
+                explorerName={explorer.name}
                 animal={animalDef}
                 robotName={explorer.robot_name}
                 robotColor={explorer.robot_color}

@@ -16,7 +16,8 @@ export const CURRENT_VISUAL_MODE: VisualMode = 'pixel_hd';
 export function registerCharacterTextures(
   scene: Phaser.Scene,
   avatar: AvatarConfig,
-  mode: VisualMode = CURRENT_VISUAL_MODE
+  mode: VisualMode = CURRENT_VISUAL_MODE,
+  prefix = 'hero'
 ): void {
   const dirs: AvatarDir[] = ['down', 'up', 'left', 'right'];
   const frames: (0 | 1 | 2)[] = [0, 1, 2];
@@ -27,7 +28,7 @@ export function registerCharacterTextures(
 
   dirs.forEach((dir) => {
     frames.forEach((f) => {
-      const key = `hero_${dir}_${f}`;
+      const key = `${prefix}_${dir}_${f}`;
       if (scene.textures.exists(key)) {
         scene.textures.remove(key);
       }

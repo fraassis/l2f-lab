@@ -10,6 +10,15 @@ export interface RpgInteractEvent {
   label: string;
 }
 
+export interface RemotePlayerState {
+  name: string;
+  x: number;
+  y: number;
+  dir: AvatarDir;
+  moving: boolean;
+  avatar?: AvatarConfig;
+}
+
 export interface RpgSceneConfig {
   robotColor: string;
   animalType: AnimalType;
@@ -18,6 +27,7 @@ export interface RpgSceneConfig {
   animalAwake: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
   onNearbyChange: (ev: RpgInteractEvent | null) => void;
+  onMoveEmit?: (st: { x: number; y: number; dir: AvatarDir; moving: boolean }) => void;
 }
 
 interface WorldObject {
@@ -45,6 +55,12 @@ export class RpgScene extends Phaser.Scene {
   private alertIcon!: Phaser.GameObjects.Sprite;
   private sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   private facing: AvatarDir = 'down';
+  private lastEmitTime = 0;
+  private wasMoving = false;
+  private remoteSprite?: Phaser.GameObjects.Sprite;
+  private remoteLabel?: Phaser.GameObjects.Text;
+  private remoteTarget?: RemotePlayerState | null;
+  private remoteAvatarKey = '';
 
   constructor(cfg: RpgSceneConfig) {
     super('RpgScene');
@@ -77,6 +93,55 @@ export class RpgScene extends Phaser.Scene {
     if (this.sparkEmitter) {
       this.sparkEmitter.emitting = !animalAwake;
     }
+  }
+
+  public updateRemotePlayer(data: RemotePlayerState | null): void {
+    this.remoteTarget = data;
+    if (!this.scene.isActive()) return;
+
+    if (!data) {
+      this.remoteSprite?.setVisible(false);
+      this.remoteLabel?.setVisible(false);
+      return;
+    }
+
+    const avKey = JSON.stringify(data.avatar || this.cfg.avatar);
+    if (avKey !== this.remoteAvatarKey) {
+      this.remoteAvatarKey = avKey;
+      registerCharacterTextures(this, data.avatar || this.cfg.avatar, 'pixel_hd', 'peer');
+      this.ensureWalkAnims('peer');
+    }
+
+    if (!this.remoteSprite) {
+      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(0.58).setDepth(data.y);
+      this.remoteLabel = this.add
+        .text(data.x, data.y - 16, data.name, {
+          fontFamily: '"IBM Plex Mono", monospace',
+          fontSize: '8px',
+          color: '#FDE047',
+          backgroundColor: 'rgba(10,13,18,0.75)',
+          padding: { x: 3, y: 1 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(960);
+    } else {
+      this.remoteSprite.setVisible(true);
+      this.remoteLabel?.setText(data.name).setVisible(true);
+    }
+  }
+
+  public showEmote(target: 'local' | 'remote', emoji: string): void {
+    if (!this.scene.isActive()) return;
+    const sp = target === 'local' ? this.player : this.remoteSprite;
+    if (!sp || !sp.visible) return;
+    const txt = this.add.text(sp.x, sp.y - 18, emoji, { fontSize: '14px' }).setOrigin(0.5).setDepth(990);
+    this.tweens.add({
+      targets: txt,
+      y: sp.y - 34,
+      alpha: 0,
+      duration: 1200,
+      onComplete: () => txt.destroy(),
+    });
   }
 
   preload(): void {
@@ -144,20 +209,24 @@ export class RpgScene extends Phaser.Scene {
       });
     }
 
+    this.ensureWalkAnims('hero');
+  }
+
+  private ensureWalkAnims(prefix: string): void {
     const dirs: AvatarDir[] = ['down', 'up', 'left', 'right'];
 
     dirs.forEach((dir) => {
-      const animKey = `hero_walk_${dir}`;
+      const animKey = `${prefix}_walk_${dir}`;
       if (this.anims.exists(animKey)) {
         this.anims.remove(animKey);
       }
       this.anims.create({
         key: animKey,
         frames: [
-          { key: `hero_${dir}_1` },
-          { key: `hero_${dir}_0` },
-          { key: `hero_${dir}_2` },
-          { key: `hero_${dir}_0` },
+          { key: `${prefix}_${dir}_1` },
+          { key: `${prefix}_${dir}_0` },
+          { key: `${prefix}_${dir}_2` },
+          { key: `${prefix}_${dir}_0` },
         ],
         frameRate: 8,
         repeat: -1,
@@ -368,6 +437,37 @@ export class RpgScene extends Phaser.Scene {
 
     this.player.setDepth(this.player.y);
     if (this.follower) this.follower.setDepth(this.follower.y);
+
+    // Emitir posicao para o modo Co-op (~16 Hz enquanto move ou ao parar)
+    if (this.cfg.onMoveEmit) {
+      const now = performance.now();
+      if ((moved && now - this.lastEmitTime > 60) || (!moved && this.wasMoving)) {
+        this.lastEmitTime = now;
+        this.cfg.onMoveEmit({
+          x: Math.round(this.player.x),
+          y: Math.round(this.player.y),
+          dir: this.facing,
+          moving: moved,
+        });
+      }
+      this.wasMoving = moved;
+    }
+
+    // Atualizar jogador remoto suavemente
+    if (this.remoteSprite && this.remoteTarget && this.remoteSprite.visible) {
+      this.remoteSprite.x = Phaser.Math.Linear(this.remoteSprite.x, this.remoteTarget.x, 0.25);
+      this.remoteSprite.y = Phaser.Math.Linear(this.remoteSprite.y, this.remoteTarget.y, 0.25);
+      this.remoteSprite.setDepth(this.remoteSprite.y);
+      if (this.remoteLabel) {
+        this.remoteLabel.setPosition(this.remoteSprite.x, this.remoteSprite.y - 16);
+      }
+      if (this.remoteTarget.moving) {
+        this.remoteSprite.play(`peer_walk_${this.remoteTarget.dir}`, true);
+      } else {
+        this.remoteSprite.anims.stop();
+        this.remoteSprite.setTexture(`peer_${this.remoteTarget.dir}_0`);
+      }
+    }
 
     // Checar objeto proximo para interacao
     let found: RpgInteractEvent | null = null;

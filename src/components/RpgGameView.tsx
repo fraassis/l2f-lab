@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
+import { RealtimeChannel } from '@supabase/supabase-js';
 import { AnimalDef, CHAPTERS, ChapterDef } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
-import { startAmbientMusic, stopAmbientMusic } from '../lib/sound';
+import { AvatarDir } from '../game/avatarPainter';
+import { playTone, startAmbientMusic, stopAmbientMusic } from '../lib/sound';
+import { supabase } from '../lib/supabase';
 import { AvatarConfig } from '../types';
 import { RpgDialogBox } from './RpgDialogBox';
 import { VirtualJoystick } from './VirtualJoystick';
 
 interface RpgGameViewProps {
+  explorerName: string;
   animal: AnimalDef;
   robotName: string;
   robotColor: string;
@@ -27,6 +31,7 @@ interface DialogState {
 }
 
 export const RpgGameView: React.FC<RpgGameViewProps> = ({
+  explorerName,
   animal,
   robotName,
   robotColor,
@@ -39,6 +44,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const shellRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<RpgScene | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const myPeerIdRef = useRef<string>(crypto.randomUUID());
 
   const [nearby, setNearby] = useState<RpgInteractEvent | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -47,6 +54,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   );
   const [musicOn, setMusicOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const [coopEnabled, setCoopEnabled] = useState(false);
+  const [roomCode, setRoomCode] = useState('OFICINA-01');
+  const [peersOnline, setPeersOnline] = useState(0);
 
   useEffect(() => {
     if (musicOn) startAmbientMusic();
@@ -86,6 +97,77 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           : '🏆 Todas as 4 peças ativas! Explore o mapa ou leia o Diário!';
 
   useEffect(() => {
+    if (!coopEnabled || !supabase) {
+      if (channelRef.current && supabase) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+      setPeersOnline(0);
+      sceneRef.current?.updateRemotePlayer(null);
+      return;
+    }
+
+    const cleanRoom = roomCode.trim().toUpperCase() || 'OFICINA-01';
+    const myId = myPeerIdRef.current;
+    const ch = supabase.channel(`l2f-coop:${cleanRoom}`, {
+      config: { presence: { key: myId } },
+    });
+    channelRef.current = ch;
+
+    ch.on('presence', { event: 'sync' }, () => {
+      const state = ch.presenceState();
+      const ids = Object.keys(state);
+      const others = ids.filter((id) => id !== myId);
+      setPeersOnline(others.length);
+      if (others.length === 0) {
+        sceneRef.current?.updateRemotePlayer(null);
+      }
+    });
+
+    ch.on('broadcast', { event: 'pos' }, ({ payload }) => {
+      if (!payload || payload.peerId === myId) return;
+      sceneRef.current?.updateRemotePlayer({
+        name: payload.name || 'Parceiro',
+        x: payload.x,
+        y: payload.y,
+        dir: payload.dir as AvatarDir,
+        moving: Boolean(payload.moving),
+        avatar: payload.avatar,
+      });
+    });
+
+    ch.on('broadcast', { event: 'emote' }, ({ payload }) => {
+      if (!payload || payload.peerId === myId) return;
+      playTone(620, 90, soundOn);
+      sceneRef.current?.showEmote('remote', payload.emoji);
+    });
+
+    ch.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await ch.track({ name: explorerName, joined_at: Date.now() });
+        ch.send({
+          type: 'broadcast',
+          event: 'pos',
+          payload: {
+            peerId: myId,
+            name: explorerName,
+            x: 88,
+            y: 120,
+            dir: 'down',
+            moving: false,
+            avatar,
+          },
+        });
+      }
+    });
+
+    return () => {
+      supabase?.removeChannel(ch);
+      channelRef.current = null;
+    };
+  }, [coopEnabled, roomCode, explorerName, avatar, soundOn]);
+
+  useEffect(() => {
     if (!containerRef.current) return;
 
     const scene = new RpgScene({
@@ -96,6 +178,21 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       animalAwake,
       onNearbyChange: (ev) => setNearby(ev),
       onInteract: (ev) => handleInteract(ev),
+      onMoveEmit: (st) => {
+        channelRef.current?.send({
+          type: 'broadcast',
+          event: 'pos',
+          payload: {
+            peerId: myPeerIdRef.current,
+            name: explorerName,
+            x: st.x,
+            y: st.y,
+            dir: st.dir,
+            moving: st.moving,
+            avatar,
+          },
+        });
+      },
     });
     sceneRef.current = scene;
 
@@ -195,6 +292,31 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       <div className="rpg-topbar-hint">
         <span className="mono-tag">{nextHint}</span>
         <div className="rpg-quick-tools">
+          {supabase && (
+            <>
+              <input
+                type="text"
+                className="coop-room-input"
+                value={roomCode}
+                maxLength={16}
+                disabled={coopEnabled}
+                onChange={(e) => setRoomCode(e.target.value)}
+                aria-label="Código da Sala Co-op"
+                title="Código da Sala Co-op"
+              />
+              <button
+                type="button"
+                className={`btn ${coopEnabled ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setCoopEnabled((c) => !c)}
+              >
+                {coopEnabled
+                  ? peersOnline > 0
+                    ? `🟢 Co-op (${peersOnline + 1})`
+                    : '🟡 Aguardando...'
+                  : '🤝 Co-op'}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={`btn ${musicOn ? 'btn-primary' : 'btn-secondary'}`}
@@ -219,7 +341,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
         <div ref={containerRef} className="phaser-mount" />
       </div>
 
-      {/* Controles RPG (Joystick Tátil Inteligente + Botão A) */}
+      {/* Controles RPG (Joystick Tátil Inteligente + Reações Co-op + Botão A) */}
       <div className="rpg-controls-bar">
         {showTouchPad ? (
           <VirtualJoystick onMove={setDir} />
@@ -227,6 +349,29 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           <span className="muted-hint">
             Use WASD / Setas para andar e Espaço para interagir (ou ative 🕹️ Controle).
           </span>
+        )}
+
+        {coopEnabled && (
+          <div className="rpg-dpad" aria-label="Reações Co-op">
+            {['👋', '💡', '🎉'].map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="cmd-btn"
+                onClick={() => {
+                  playTone(580, 70, soundOn);
+                  sceneRef.current?.showEmote('local', emoji);
+                  channelRef.current?.send({
+                    type: 'broadcast',
+                    event: 'emote',
+                    payload: { peerId: myPeerIdRef.current, emoji },
+                  });
+                }}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
         )}
 
         <button
