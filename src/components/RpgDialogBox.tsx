@@ -34,8 +34,22 @@ export const RpgDialogBox: React.FC<RpgDialogBoxProps> = ({
         return prev + 1;
       });
     }, 22);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, [text, soundOn]);
+
+  function speakText() {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'pt-BR';
+    utter.rate = 1.0;
+    window.speechSynthesis.speak(utter);
+  }
 
   const finished = shown >= text.length;
 
@@ -46,6 +60,11 @@ export const RpgDialogBox: React.FC<RpgDialogBoxProps> = ({
         <div className="rpg-speaker">{speaker}</div>
         <p className="rpg-text">{text.slice(0, shown)}</p>
         <div className="rpg-dialog-actions">
+          {'speechSynthesis' in window && (
+            <button type="button" className="btn btn-secondary" onClick={speakText}>
+              🗣️ Ouvir
+            </button>
+          )}
           {!finished ? (
             <button type="button" className="btn btn-secondary" onClick={() => setShown(text.length)}>
               Completar Texto

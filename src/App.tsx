@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
-import { ANIMALS, BADGES, CHAPTERS, ChapterDef, ROBOT_COLORS, getLevelInfo } from './data/story';
+import { ANIMALS, BADGES, CHAPTERS, ChapterDef, getLevelInfo } from './data/story';
+import { DEFAULT_AVATAR } from './game/avatarPainter';
 import { hasSupabaseConfig, supabase } from './lib/supabase';
 import { AnimalType, ChapterProgress, Explorer, JournalEntry } from './types';
 import { RpgGameView } from './components/RpgGameView';
+import { AvatarCreator } from './components/AvatarCreator';
 import { RobotGame } from './components/RobotGame';
 import { BinaryBridge } from './components/BinaryBridge';
 import { LogicMaze } from './components/LogicMaze';
@@ -20,6 +22,7 @@ const DEFAULT_EXPLORER: Explorer = {
   robot_color: '#38BDF8',
   animal_type: 'dog',
   origin_biome: 'quintal_engrenagens',
+  avatar_config: DEFAULT_AVATAR,
   xp: 0,
   current_chapter: 1,
 };
@@ -135,6 +138,7 @@ export default function App() {
           robot_color: DEFAULT_EXPLORER.robot_color,
           animal_type: DEFAULT_EXPLORER.animal_type,
           origin_biome: DEFAULT_EXPLORER.origin_biome,
+          avatar_config: DEFAULT_EXPLORER.avatar_config,
           xp: 0,
           current_chapter: 1,
         })
@@ -313,6 +317,7 @@ export default function App() {
           robot_color: explorer.robot_color,
           animal_type: explorer.animal_type,
           origin_biome: explorer.origin_biome,
+          avatar_config: explorer.avatar_config,
           updated_at: new Date().toISOString(),
         })
         .eq('id', explorer.id);
@@ -436,7 +441,7 @@ export default function App() {
               className={`tab-pill ${view === 'profile' ? 'is-active' : ''}`}
               onClick={() => setView('profile')}
             >
-              {animalDef.icon} Companheiro
+              🎭 Avatar &amp; {animalDef.icon}
             </button>
             <button type="button" className="btn" onClick={() => setSoundOn((s) => !s)}>
               {soundOn ? '🔊' : '🔇'}
@@ -484,6 +489,7 @@ export default function App() {
                 animal={animalDef}
                 robotName={explorer.robot_name}
                 robotColor={explorer.robot_color}
+                avatar={explorer.avatar_config}
                 completedKeys={completedKeys}
                 soundOn={soundOn}
                 onSelectChapter={(ch) => setActiveChapterIdx(ch.number - 1)}
@@ -569,64 +575,19 @@ export default function App() {
         )}
 
         {view === 'profile' && (
-          <form className="auth-card" style={{ maxWidth: 620 }} onSubmit={handleSaveProfile}>
-            <p className="eyebrow">ESCOLHA O START DA HISTÓRIA</p>
-            <h2 style={{ margin: '0 0 12px' }}>Personalizar Explorador &amp; Animal Robótico</h2>
-
-            <span className="field-label">Qual animal robótico vocês encontraram desativado?</span>
-            <div className="animal-grid">
-              {ANIMALS.map((a) => (
-                <button
-                  key={a.type}
-                  type="button"
-                  className={`animal-card ${explorer.animal_type === a.type ? 'is-selected' : ''}`}
-                  onClick={() => selectAnimal(a.type)}
-                >
-                  <div style={{ fontSize: '1.5rem' }}>{a.icon}</div>
-                  <strong>{a.label}</strong>
-                  <div className="muted-hint" style={{ fontSize: '0.75rem' }}>{a.biomeName}</div>
-                </button>
-              ))}
-            </div>
-
-            <label className="field-label" htmlFor="exp-name">Nome da Criança</label>
-            <input
-              id="exp-name"
-              className="field-input"
-              maxLength={40}
-              required
-              value={explorer.name}
-              onChange={(e) => setExplorer({ ...explorer, name: e.target.value })}
-            />
-
-            <label className="field-label" htmlFor="rob-name">Nome do Animal Robótico</label>
-            <input
-              id="rob-name"
-              className="field-input"
-              maxLength={24}
-              required
-              value={explorer.robot_name}
-              onChange={(e) => setExplorer({ ...explorer, robot_name: e.target.value })}
-            />
-
-            <span className="field-label">Cor de Energia</span>
-            <div className="color-dots">
-              {ROBOT_COLORS.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  title={c.name}
-                  className={`color-dot ${explorer.robot_color === c.hex ? 'is-active' : ''}`}
-                  style={{ backgroundColor: c.hex }}
-                  onClick={() => setExplorer({ ...explorer, robot_color: c.hex })}
-                />
-              ))}
-            </div>
-
-            <div className="action-row" style={{ marginTop: 20 }}>
-              <button type="submit" className="btn btn-primary">Salvar e Ir para o Mundo 2D</button>
-            </div>
-          </form>
+          <AvatarCreator
+            name={explorer.name}
+            robotName={explorer.robot_name}
+            robotColor={explorer.robot_color}
+            animalType={explorer.animal_type}
+            avatar={explorer.avatar_config}
+            onNameChange={(v) => setExplorer({ ...explorer, name: v })}
+            onRobotNameChange={(v) => setExplorer({ ...explorer, robot_name: v })}
+            onRobotColorChange={(v) => setExplorer({ ...explorer, robot_color: v })}
+            onAnimalChange={selectAnimal}
+            onAvatarChange={(next) => setExplorer({ ...explorer, avatar_config: next })}
+            onSave={handleSaveProfile}
+          />
         )}
       </main>
 

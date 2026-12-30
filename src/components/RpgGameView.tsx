@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { AnimalDef, CHAPTERS, ChapterDef } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
+import { AvatarConfig } from '../types';
 import { RpgDialogBox } from './RpgDialogBox';
 
 interface RpgGameViewProps {
   animal: AnimalDef;
   robotName: string;
   robotColor: string;
+  avatar: AvatarConfig;
   completedKeys: string[];
   soundOn: boolean;
   onSelectChapter: (ch: ChapterDef) => void;
@@ -26,6 +28,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   animal,
   robotName,
   robotColor,
+  avatar,
   completedKeys,
   soundOn,
   onSelectChapter,
@@ -58,6 +61,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
     const scene = new RpgScene({
       robotColor,
       animalType: animal.type,
+      avatar,
       bridgeOpen,
       animalAwake,
       onNearbyChange: (ev) => setNearby(ev),
@@ -83,9 +87,9 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       sceneRef.current = null;
       game.destroy(true);
     };
-    // Recria apenas se mudar o animal ou cor
+    // Recria apenas se mudar o animal, cor ou avatar
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [animal.type, robotColor]);
+  }, [animal.type, robotColor, avatar]);
 
   useEffect(() => {
     sceneRef.current?.updateWorldState(bridgeOpen, animalAwake);

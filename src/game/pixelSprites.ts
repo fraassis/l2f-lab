@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { AnimalType } from '../types';
+import { AnimalType, AvatarConfig } from '../types';
+import { drawAvatarFrame } from './avatarPainter';
 
 function drawPixelGrid(
   scene: Phaser.Scene,
@@ -27,7 +28,26 @@ function drawPixelGrid(
   tex.refresh();
 }
 
-export function registerPixelTextures(scene: Phaser.Scene, robotColor: string, animal: AnimalType): void {
+export function registerHeroTextures(scene: Phaser.Scene, avatar: AvatarConfig): void {
+  [0, 1].forEach((f) => {
+    const key = `hero_${f}`;
+    if (scene.textures.exists(key)) {
+      scene.textures.remove(key);
+    }
+    const tex = scene.textures.createCanvas(key, 32, 32);
+    if (!tex) return;
+    drawAvatarFrame(tex.getContext(), avatar, f as 0 | 1, 2);
+    tex.refresh();
+  });
+}
+
+export function registerPixelTextures(
+  scene: Phaser.Scene,
+  robotColor: string,
+  animal: AnimalType,
+  avatar: AvatarConfig
+): void {
+  registerHeroTextures(scene, avatar);
   // Tiles 16x16 escalados 2x => 32x32
   drawPixelGrid(
     scene,
@@ -197,64 +217,7 @@ export function registerPixelTextures(scene: Phaser.Scene, robotColor: string, a
     { R: '#78350F', B: '#B45309', L: '#D97706', D: '#92400E' }
   );
 
-  // Personagem Explorador (2 frames de caminhada)
-  const heroPalette = {
-    O: '#0B1120',
-    H: '#7C2D12',
-    S: '#FDBA74',
-    E: '#0F172A',
-    C: robotColor,
-    P: '#1E3A8A',
-    B: '#F8FAFC',
-  };
-
-  drawPixelGrid(
-    scene,
-    'hero_0',
-    [
-      '.....OOOOOO.....',
-      '....OHHHHHHO....',
-      '...OHHHHHHHHO...',
-      '...OSSSSSSSSO...',
-      '...OSEOSSESO....',
-      '...OSSSSSSSSO...',
-      '....OOOOOOOO....',
-      '...OCCCCCCCCO...',
-      '..OCCCBCCBCCC...',
-      '..OCCCCCCCCCCO..',
-      '...OCCCCCCCCO...',
-      '....OPPPPPPO....',
-      '....OPO..OPO....',
-      '....OPO..OPO....',
-      '....OBO..OBO....',
-      '....OOO..OOO....',
-    ],
-    heroPalette
-  );
-
-  drawPixelGrid(
-    scene,
-    'hero_1',
-    [
-      '.....OOOOOO.....',
-      '....OHHHHHHO....',
-      '...OHHHHHHHHO...',
-      '...OSSSSSSSSO...',
-      '...OSEOSSESO....',
-      '...OSSSSSSSSO...',
-      '....OOOOOOOO....',
-      '...OCCCCCCCCO...',
-      '..OCCCBCCBCCC...',
-      '..OCCCCCCCCCCO..',
-      '...OCCCCCCCCO...',
-      '....OPPPPPPO....',
-      '...OPO....OPO...',
-      '...OBO....OBO...',
-      '...OOO....OOO...',
-      '................',
-    ],
-    heroPalette
-  );
+  // Personagem Explorador agora e gerado dinamicamente em registerHeroTextures()
 
   // NPC Mestre / Pai da Oficina
   drawPixelGrid(

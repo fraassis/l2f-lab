@@ -1,0 +1,243 @@
+import React, { useEffect, useRef } from 'react';
+import { ANIMALS, ROBOT_COLORS } from '../data/story';
+import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawAvatarFrame } from '../game/avatarPainter';
+import { AnimalType, AvatarConfig, HairStyle, HatStyle } from '../types';
+
+interface AvatarCreatorProps {
+  name: string;
+  robotName: string;
+  robotColor: string;
+  animalType: AnimalType;
+  avatar: AvatarConfig;
+  onNameChange: (v: string) => void;
+  onRobotNameChange: (v: string) => void;
+  onRobotColorChange: (v: string) => void;
+  onAnimalChange: (t: AnimalType) => void;
+  onAvatarChange: (next: AvatarConfig) => void;
+  onSave: (e: React.FormEvent) => void;
+}
+
+const HAIR_STYLES: { id: HairStyle; label: string }[] = [
+  { id: 'short', label: 'Curto' },
+  { id: 'spiky', label: 'Espetado' },
+  { id: 'long', label: 'Longo' },
+  { id: 'curly', label: 'Cacheado' },
+  { id: 'ponytail', label: 'Rabo' },
+];
+
+const HAT_STYLES: { id: HatStyle; label: string }[] = [
+  { id: 'none', label: 'Nenhum' },
+  { id: 'cap', label: '🧢 Boné' },
+  { id: 'crown', label: '👑 Coroa' },
+  { id: 'visor', label: '🤖 Visor' },
+  { id: 'star', label: '⭐ Estrela' },
+];
+
+export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
+  name,
+  robotName,
+  robotColor,
+  animalType,
+  avatar,
+  onNameChange,
+  onRobotNameChange,
+  onRobotColorChange,
+  onAnimalChange,
+  onAvatarChange,
+  onSave,
+}) => {
+  const previewRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let frame: 0 | 1 = 0;
+    const render = () => {
+      const canvas = previewRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      drawAvatarFrame(ctx, avatar, frame, 10);
+    };
+    render();
+    const timer = window.setInterval(() => {
+      frame = frame === 0 ? 1 : 0;
+      render();
+    }, 360);
+    return () => window.clearInterval(timer);
+  }, [avatar]);
+
+  function randomize() {
+    const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    onAvatarChange({
+      skin: pick(SKIN_TONES).hex,
+      hairStyle: pick(HAIR_STYLES).id,
+      hairColor: pick(HAIR_COLORS).hex,
+      outfitColor: pick(OUTFIT_COLORS).hex,
+      hat: pick(HAT_STYLES).id,
+      glasses: Math.random() > 0.5,
+    });
+  }
+
+  return (
+    <form className="avatar-studio" onSubmit={onSave}>
+      <div className="avatar-preview-col">
+        <p className="eyebrow">ESTÚDIO DE AVATAR</p>
+        <h2 style={{ margin: '0 0 14px' }}>Monte Seu Personagem</h2>
+
+        <div className="avatar-stage">
+          <canvas ref={previewRef} width={160} height={160} className="avatar-canvas" />
+        </div>
+
+        <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: 12 }} onClick={randomize}>
+          🎲 Sortear Visual
+        </button>
+
+        <label className="field-label" htmlFor="exp-name">Nome do Explorador</label>
+        <input
+          id="exp-name"
+          className="field-input"
+          maxLength={40}
+          required
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+        />
+
+        <label className="field-label" htmlFor="rob-name">Nome do Animal Robô</label>
+        <input
+          id="rob-name"
+          className="field-input"
+          maxLength={24}
+          required
+          value={robotName}
+          onChange={(e) => onRobotNameChange(e.target.value)}
+        />
+
+        <span className="field-label">Cor do Robô</span>
+        <div className="color-dots">
+          {ROBOT_COLORS.map((c) => (
+            <button
+              key={c.hex}
+              type="button"
+              title={c.name}
+              className={`color-dot ${robotColor === c.hex ? 'is-active' : ''}`}
+              style={{ backgroundColor: c.hex }}
+              onClick={() => onRobotColorChange(c.hex)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="avatar-controls-col">
+        <span className="field-label" style={{ marginTop: 0 }}>Tom de Pele</span>
+        <div className="color-dots">
+          {SKIN_TONES.map((s) => (
+            <button
+              key={s.hex}
+              type="button"
+              title={s.name}
+              className={`color-dot ${avatar.skin === s.hex ? 'is-active' : ''}`}
+              style={{ backgroundColor: s.hex }}
+              onClick={() => onAvatarChange({ ...avatar, skin: s.hex })}
+            />
+          ))}
+        </div>
+
+        <span className="field-label">Estilo de Cabelo</span>
+        <div className="pill-row">
+          {HAIR_STYLES.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              className={`tab-pill ${avatar.hairStyle === h.id ? 'is-active' : ''}`}
+              onClick={() => onAvatarChange({ ...avatar, hairStyle: h.id })}
+            >
+              {h.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="field-label">Cor do Cabelo</span>
+        <div className="color-dots">
+          {HAIR_COLORS.map((c) => (
+            <button
+              key={c.hex}
+              type="button"
+              title={c.name}
+              className={`color-dot ${avatar.hairColor === c.hex ? 'is-active' : ''}`}
+              style={{ backgroundColor: c.hex }}
+              onClick={() => onAvatarChange({ ...avatar, hairColor: c.hex })}
+            />
+          ))}
+        </div>
+
+        <span className="field-label">Cor da Roupa</span>
+        <div className="color-dots">
+          {OUTFIT_COLORS.map((c) => (
+            <button
+              key={c.hex}
+              type="button"
+              title={c.name}
+              className={`color-dot ${avatar.outfitColor === c.hex ? 'is-active' : ''}`}
+              style={{ backgroundColor: c.hex }}
+              onClick={() => onAvatarChange({ ...avatar, outfitColor: c.hex })}
+            />
+          ))}
+        </div>
+
+        <span className="field-label">Chapéu / Capacete</span>
+        <div className="pill-row">
+          {HAT_STYLES.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              className={`tab-pill ${avatar.hat === h.id ? 'is-active' : ''}`}
+              onClick={() => onAvatarChange({ ...avatar, hat: h.id })}
+            >
+              {h.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="field-label">Óculos</span>
+        <div className="pill-row">
+          <button
+            type="button"
+            className={`tab-pill ${!avatar.glasses ? 'is-active' : ''}`}
+            onClick={() => onAvatarChange({ ...avatar, glasses: false })}
+          >
+            Sem Óculos
+          </button>
+          <button
+            type="button"
+            className={`tab-pill ${avatar.glasses ? 'is-active' : ''}`}
+            onClick={() => onAvatarChange({ ...avatar, glasses: true })}
+          >
+            🕶️ Com Óculos
+          </button>
+        </div>
+
+        <span className="field-label">Animal Robótico Companheiro (Start da História)</span>
+        <div className="animal-grid">
+          {ANIMALS.map((a) => (
+            <button
+              key={a.type}
+              type="button"
+              className={`animal-card ${animalType === a.type ? 'is-selected' : ''}`}
+              onClick={() => onAnimalChange(a.type)}
+            >
+              <span style={{ fontSize: '1.35rem', marginRight: 6 }}>{a.icon}</span>
+              <strong>{a.label}</strong>
+              <div className="muted-hint" style={{ fontSize: '0.72rem' }}>{a.biomeName}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="action-row" style={{ marginTop: 20, justifyContent: 'flex-start' }}>
+          <button type="submit" className="btn btn-primary">
+            Salvar Personagem e Jogar →
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+};

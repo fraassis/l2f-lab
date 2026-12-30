@@ -1,5 +1,17 @@
 export type AnimalType = 'dog' | 'cat' | 'mouse' | 'frog' | 'bird';
 
+export type HairStyle = 'short' | 'spiky' | 'long' | 'curly' | 'ponytail';
+export type HatStyle = 'none' | 'cap' | 'crown' | 'visor' | 'star';
+
+export interface AvatarConfig {
+  skin: string;
+  hairStyle: HairStyle;
+  hairColor: string;
+  outfitColor: string;
+  hat: HatStyle;
+  glasses: boolean;
+}
+
 export interface Explorer {
   id: string;
   user_id?: string;
@@ -8,6 +20,7 @@ export interface Explorer {
   robot_color: string;
   animal_type: AnimalType;
   origin_biome: string;
+  avatar_config: AvatarConfig;
   xp: number;
   current_chapter: number;
 }

@@ -744,6 +744,44 @@ body {
   gap: 8px;
 }
 
+/* Avatar World Studio */
+.avatar-studio {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  padding: 24px;
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.avatar-stage {
+  background: var(--bg-base);
+  border: 2px solid var(--accent);
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-canvas {
+  image-rendering: pixelated;
+  width: 160px;
+  height: 160px;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 820px) {
+  .avatar-studio {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .adventure-layout,
   .badges-row,

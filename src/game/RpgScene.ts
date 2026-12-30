@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AnimalType } from '../types';
+import { AnimalType, AvatarConfig } from '../types';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
 import { registerPixelTextures } from './pixelSprites';
 
@@ -11,6 +11,7 @@ export interface RpgInteractEvent {
 export interface RpgSceneConfig {
   robotColor: string;
   animalType: AnimalType;
+  avatar: AvatarConfig;
   bridgeOpen: boolean;
   animalAwake: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
@@ -84,7 +85,7 @@ export class RpgScene extends Phaser.Scene {
   }
 
   create(): void {
-    registerPixelTextures(this, this.cfg.robotColor, this.cfg.animalType);
+    registerPixelTextures(this, this.cfg.robotColor, this.cfg.animalType, this.cfg.avatar);
 
     this.grid = buildWorldMap(this.cfg.bridgeOpen);
     const tileKeyMap: Record<TileId, string> = {
