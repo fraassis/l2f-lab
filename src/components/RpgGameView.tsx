@@ -3,8 +3,16 @@ import Phaser from 'phaser';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AnimalDef, CHAPTERS, ChapterDef, PRELUDE_STORY, SUB_ITEMS } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
+import { formatSessionTimer, getNextMissionHint } from '../game/episodeEngine';
 import { AvatarDir } from '../game/avatarPainter';
-import { playTone, startAmbientMusic, stopAmbientMusic } from '../lib/sound';
+import {
+  playDoorOpenSound,
+  playInteractSound,
+  playPickupSound,
+  playTone,
+  startAmbientMusic,
+  stopAmbientMusic,
+} from '../lib/sound';
 import { supabase } from '../lib/supabase';
 import { AvatarConfig } from '../types';
 import { RpgDialogBox } from './RpgDialogBox';
@@ -67,10 +75,21 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   );
   const [musicOn, setMusicOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [sessionSecs, setSessionSecs] = useState(0);
 
   const [coopEnabled, setCoopEnabled] = useState(false);
   const [roomCode, setRoomCode] = useState('OFICINA-01');
   const [peersOnline, setPeersOnline] = useState(0);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setSessionSecs((s) => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    sceneRef.current?.setReducedMotion(reducedMotion);
+  }, [reducedMotion]);
 
   useEffect(() => {
     if (musicOn) startAmbientMusic();
@@ -96,18 +115,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
 
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
-  const logicDone = completedKeys.includes('cap3_logica');
-  const pixelDone = completedKeys.includes('cap4_pixels');
 
-  const nextHint = !animalAwake
-    ? '🎯 Missão atual: Pegue a Célula de Energia no Baú da Oficina (esquerda)!'
-    : !bridgeOpen
-      ? '🎯 Missão atual: Vá para Leste e acione o Painel da Ponte (0/1)!'
-      : !logicDone
-        ? '🎯 Missão atual: Atravesse a ponte e acesse o Terminal Lógico!'
-        : !pixelDone
-          ? '🎯 Missão atual: Desenhe a bandeira na Fábrica de Pixels!'
-          : '🏆 Todas as 4 peças ativas! Explore o mapa ou leia o Diário!';
+  const nextHint = getNextMissionHint(completedKeys);
 
   useEffect(() => {
     if (!coopEnabled || !supabase) {
@@ -190,6 +199,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       bridgeOpen,
       animalAwake,
       collectedSubs,
+      reducedMotion,
       onNearbyChange: (ev) => setNearby(ev),
       onInteract: (ev) => handleInteract(ev),
       onMoveEmit: (st) => {
@@ -241,7 +251,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
     if (ev.id.startsWith('sub_')) {
       const item = SUB_ITEMS.find((s) => s.key === ev.id);
       if (item && !collectedSubs.includes(item.key)) {
-        playTone(660, 120, soundOn);
+        const wasFirstSub = collectedSubs.length === 0 && !animalAwake;
+        if (wasFirstSub) playDoorOpenSound(soundOn);
+        else playPickupSound(soundOn);
+        sceneRef.current?.playCollectFeedback(item.key, `+${item.xp} ★`);
         onCollectSubItem(item.key, item.xp);
         setDialog({
           speaker: `Sub-quest · ${item.icon} ${item.name}`,
@@ -251,6 +264,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       }
       return;
     }
+
+    playInteractSound(soundOn);
 
     if (ev.id === 'master') {
       setDialog({
@@ -360,10 +375,32 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           >
             {showTouchPad ? '🕹️ Controle: ON' : '🕹️ Controle'}
           </button>
+          <button
+            type="button"
+            className={`btn ${reducedMotion ? 'btn-secondary' : 'btn-primary'}`}
+            onClick={() => setReducedMotion((r) => !r)}
+            title="Ativar ou reduzir tremores e flashes visuais"
+          >
+            {reducedMotion ? '✨ Efeitos: Suave' : '✨ Efeitos: ON'}
+          </button>
+          <span
+            className="mono-tag"
+            title={
+              sessionSecs >= 1200
+                ? 'Pausa saudável recomendada: beba água e descanse os olhos!'
+                : 'Tempo da sessão atual (pausa recomendada a cada 20 min)'
+            }
+          >
+            {sessionSecs >= 1200 ? `💧 ${formatSessionTimer(sessionSecs)} · Pausa` : `⏱️ ${formatSessionTimer(sessionSecs)}`}
+          </span>
           <button type="button" className="btn btn-secondary" onClick={toggleFullscreen}>
             {isFullscreen ? '🗗 Sair Tela Cheia' : '⛶ Tela Cheia'}
           </button>
         </div>
+      </div>
+
+      <div className="portrait-tip">
+        📱 Dica: gire o celular na horizontal (paisagem) para enxergar o mapa com mais conforto!
       </div>
 
       <div className="rpg-stage-wrap">
@@ -405,7 +442,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
 
         <button
           type="button"
-          className={`btn ${nearby ? 'btn-primary' : 'btn-secondary'}`}
+          className={`btn rpg-action-btn ${nearby ? 'btn-primary' : 'btn-secondary'}`}
           disabled={!nearby}
           onClick={() => sceneRef.current?.triggerInteract()}
         >

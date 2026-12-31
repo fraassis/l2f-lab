@@ -4,6 +4,8 @@ import { AvatarDir } from './avatarPainter';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
 import { registerCharacterTextures } from './characterAdapter';
 import { registerWorldArtHD } from './worldArtHD';
+import { isWorkshopGateOpen } from './episodeEngine';
+import { playCameraBump, playDoorUnlockFlash, playPickupBurst, playSquashPop } from './juice';
 
 const HALF = TILE_SIZE / 2;
 
@@ -39,6 +41,7 @@ export interface RpgSceneConfig {
   bridgeOpen: boolean;
   animalAwake: boolean;
   collectedSubs: string[];
+  reducedMotion?: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
   onNearbyChange: (ev: RpgInteractEvent | null) => void;
   onMoveEmit?: (st: { x: number; y: number; dir: AvatarDir; moving: boolean }) => void;
@@ -87,8 +90,26 @@ export class RpgScene extends Phaser.Scene {
     this.touchDir = { x: dx, y: dy };
   }
 
+  public setReducedMotion(val: boolean): void {
+    this.cfg.reducedMotion = val;
+  }
+
+  public playCollectFeedback(subId: string, label = '+25 ★'): void {
+    if (!this.scene?.isActive()) return;
+    const obj = this.interactables.find((i) => i.id === subId);
+    const x = obj ? obj.col * TILE_SIZE + HALF : this.player.x;
+    const y = obj ? obj.row * TILE_SIZE + HALF : this.player.y;
+    playPickupBurst(this, x, y, label, Boolean(this.cfg.reducedMotion));
+    playCameraBump(this, 0.0035, 170, Boolean(this.cfg.reducedMotion));
+    playSquashPop(this, this.player, Boolean(this.cfg.reducedMotion), 1.12);
+  }
+
   public triggerInteract(): void {
     if (this.currentNearby) {
+      const obj = this.interactables.find((i) => i.id === this.currentNearby?.id);
+      if (obj?.sprite) {
+        playSquashPop(this, obj.sprite, Boolean(this.cfg.reducedMotion), obj.sprite.scaleX || 1);
+      }
       this.cfg.onInteract(this.currentNearby);
     }
   }
@@ -99,10 +120,11 @@ export class RpgScene extends Phaser.Scene {
     this.cfg.animalAwake = animalAwake;
     this.cfg.collectedSubs = collectedSubs;
 
-    const gateOpen = animalAwake || collectedSubs.length > 0;
+    const gateOpen = isWorkshopGateOpen(animalAwake, collectedSubs);
     if (this.scene?.isActive()) {
       this.grid = buildWorldMap(bridgeOpen, gateOpen);
       if (gateOpen && this.gateSprite) {
+        playDoorUnlockFlash(this, this.gateSprite.x, this.gateSprite.y, Boolean(this.cfg.reducedMotion));
         this.gateSprite.destroy();
         this.gateSprite = undefined;
       }
@@ -230,7 +252,7 @@ export class RpgScene extends Phaser.Scene {
     registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
     this.ensureAnimations();
 
-    const gateOpen = this.cfg.animalAwake || this.cfg.collectedSubs.length > 0;
+    const gateOpen = isWorkshopGateOpen(this.cfg.animalAwake, this.cfg.collectedSubs);
     this.grid = buildWorldMap(this.cfg.bridgeOpen, gateOpen);
 
     // Renderizacao do mundo em resolucao nativa 48x48 HD
@@ -470,10 +492,10 @@ export class RpgScene extends Phaser.Scene {
       this.followerShadow?.setPosition(this.follower.x, this.follower.y + 16).setDepth(this.follower.y - 1);
     }
 
-    // Emitir posicao para o modo Co-op (~16 Hz enquanto move ou ao parar)
+    // Emitir posicao para o modo Co-op (~8 msgs/s para economizar cota mantendo fluidez)
     if (this.cfg.onMoveEmit) {
       const now = performance.now();
-      if ((moved && now - this.lastEmitTime > 60) || (!moved && this.wasMoving)) {
+      if ((moved && now - this.lastEmitTime > 120) || (!moved && this.wasMoving)) {
         this.lastEmitTime = now;
         this.cfg.onMoveEmit({
           x: Math.round(this.player.x),

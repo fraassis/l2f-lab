@@ -679,7 +679,6 @@ body {
   display: block;
   width: 100% !important;
   height: auto !important;
-  image-rendering: pixelated;
 }
 
 .rpg-controls-bar {
@@ -782,10 +781,10 @@ body {
   }
 }
 
-/* Joystick Virtual (Celular / Tablet) */
+/* Joystick Virtual (Celular / Tablet - Thumb Zone >= 52dp) */
 .joystick-base {
-  width: 108px;
-  height: 108px;
+  width: 116px;
+  height: 116px;
   border-radius: 999px !important;
   background: var(--bg-elevated);
   border: 2px solid var(--border-strong);
@@ -798,13 +797,37 @@ body {
 }
 
 .joystick-knob {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 999px !important;
   background: var(--text-secondary);
   border: 2px solid var(--bg-base);
   transition: transform 0.06s linear, background-color 0.15s ease;
   pointer-events: none;
+}
+
+.rpg-action-btn {
+  min-height: 52px;
+  min-width: 180px;
+  padding: 12px 18px;
+  font-size: 0.84rem;
+}
+
+.portrait-tip {
+  display: none;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .portrait-tip {
+    display: block;
+  }
 }
 
 .joystick-knob.is-active {
@@ -829,9 +852,21 @@ body {
   text-transform: uppercase;
 }
 
+.rpg-shell {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .rpg-shell:fullscreen {
   background: #0A0D12;
-  padding: 12px;
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   justify-content: space-between;

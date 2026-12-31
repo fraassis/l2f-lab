@@ -48,6 +48,21 @@ export function playVictory(enabled: boolean): void {
   setTimeout(() => playTone(783.99, 260, enabled, 'triangle', 0.08), 220);
 }
 
+export function playPickupSound(enabled: boolean): void {
+  playTone(587.33, 60, enabled, 'triangle', 0.06);
+  setTimeout(() => playTone(880, 140, enabled, 'sine', 0.07), 45);
+}
+
+export function playDoorOpenSound(enabled: boolean): void {
+  playTone(220, 90, enabled, 'triangle', 0.06);
+  setTimeout(() => playTone(329.63, 120, enabled, 'triangle', 0.065), 75);
+  setTimeout(() => playTone(440, 180, enabled, 'sine', 0.07), 150);
+}
+
+export function playInteractSound(enabled: boolean): void {
+  playTone(480, 45, enabled, 'triangle', 0.045);
+}
+
 // Melodia pentatonica calma estilo RPG 16-bit
 const MELODY_NOTES = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
 
