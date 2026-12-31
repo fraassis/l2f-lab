@@ -182,6 +182,22 @@ export class RpgScene extends Phaser.Scene {
     playSquashPop(this, this.player, Boolean(this.cfg.reducedMotion), 0.48);
   }
 
+  private focusCameraCutscene(x: number, y: number, label: string): void {
+    if (!this.scene?.isActive() || !this.cameras?.main) return;
+    playPickupBurst(this, x, y, label, Boolean(this.cfg.reducedMotion));
+    if (this.cfg.reducedMotion) return;
+
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.pan(x, y, 480, 'Sine.easeInOut');
+    cam.zoomTo(1.18, 480, 'Sine.easeInOut');
+    this.time.delayedCall(1550, () => {
+      if (!this.scene?.isActive() || !this.player) return;
+      cam.zoomTo(1.0, 420, 'Sine.easeInOut');
+      cam.startFollow(this.player, true, 0.14, 0.14);
+    });
+  }
+
   public triggerInteract(): void {
     if (this.currentNearby) {
       const obj = this.interactables.find((i) => i.id === this.currentNearby?.id);
@@ -201,6 +217,9 @@ export class RpgScene extends Phaser.Scene {
     caveGateOpen = false
   ): void {
     const prevBridge = this.cfg.bridgeOpen;
+    const prevAwake = this.cfg.animalAwake;
+    const prevEp2 = this.cfg.ep2Open;
+    const prevEp3 = this.cfg.ep3Open;
     this.cfg.bridgeOpen = bridgeOpen;
     this.cfg.animalAwake = animalAwake;
     this.cfg.collectedSubs = collectedSubs;
@@ -220,7 +239,15 @@ export class RpgScene extends Phaser.Scene {
       }
       if (!prevBridge && bridgeOpen) {
         this.spawnBridgeSprites();
+        this.focusCameraCutscene(19.5 * TILE_SIZE, 11.5 * TILE_SIZE, '🌉 PONTE ATIVA!');
+      } else if (!prevAwake && animalAwake && this.follower) {
+        playSquashPop(this, this.follower, Boolean(this.cfg.reducedMotion), 1);
+        this.focusCameraCutscene(this.follower.x, this.follower.y, '🤖 ACORDOU!');
+      } else if (!prevEp2 && this.cfg.ep2Open) {
+        this.focusCameraCutscene(27 * TILE_SIZE + HALF, 12 * TILE_SIZE + HALF, '🌀 PORTAL EP. 2!');
       }
+    } else if (this.zone === 'vila' && !prevEp3 && this.cfg.ep3Open) {
+      this.focusCameraCutscene(27 * TILE_SIZE + HALF, 12 * TILE_SIZE + HALF, '⚡ PORTAL EP. 3!');
     }
 
     this.interactables.forEach((obj) => {
