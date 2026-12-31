@@ -52,6 +52,13 @@ export const SUB_ITEMS: SubItemDef[] = [
     xp: 25,
     fact: 'Antes dos pendrives e da nuvem, as pessoas guardavam jogos e códigos em disquetes!',
   },
+  {
+    key: 'sub_apple',
+    icon: '🍎',
+    name: 'Combustível Limpo',
+    xp: 25,
+    fact: 'Frutas e água dão energia limpa de verdade para você pensar bem — assim como a bateria limpa do robô!',
+  },
 ];
 
 export interface ChapterDef {
@@ -210,6 +217,44 @@ export const CHAPTERS: ChapterDef[] = [
       'A dupla comemorou criando o emblema oficial da equipe!',
     ],
   },
+  {
+    number: 5,
+    key: 'cap5_debug',
+    title: 'Missão 5 · Caça aos Bugs',
+    subtitle: 'Episódio 2 · Vila das Engrenagens',
+    artifactName: 'Filtro da Fonte',
+    artifactIcon: '🐞',
+    storyIntro: 'Na Vila das Engrenagens, insetos digitais chamados Bugs bagunçaram os códigos da fonte de água! Descubra e conserte os 3 erros.',
+    techFact: [
+      'Debug ("tirar o inseto") é o trabalho de detetive para achar onde o código errou e consertar!',
+      'Mesmo programadores experientes criam Bugs — o segredo é testar com calma passo a passo.',
+    ],
+    concept: 'Debug (Detetive de Código)',
+    xpReward: 120,
+    storyChoices: [
+      'A fonte da Vila voltou a jorrar água cristalina e todos comemoraram!',
+      'A Coruja-Byte anotou os truques de Debug no diário da equipe!',
+    ],
+  },
+  {
+    number: 6,
+    key: 'cap6_loops',
+    title: 'Missão 6 · Moinho dos Loops',
+    subtitle: 'Episódio 2 · Repetição Inteligente',
+    artifactName: 'Núcleo de Loop',
+    artifactIcon: '🔁',
+    storyIntro: 'O Moinho de energia da Vila precisa de muitos passos repetidos! Use um Loop ("laço de repetição") para não precisar escrever tudo várias vezes.',
+    techFact: [
+      'Loop significa repetir uma mesma ação várias vezes automaticamente — economiza tempo e código!',
+      'Em jogos, o Loop faz o coração bater, a água do rio correr e o personagem caminhar sem parar.',
+    ],
+    concept: 'Loops (Laços de Repetição)',
+    xpReward: 120,
+    storyChoices: [
+      'O Moinho girou forte e iluminou toda a Vila das Engrenagens!',
+      'A dupla descobriu que repetir com inteligência é um superpoder da programação!',
+    ],
+  },
 ];
 
 export const BADGES: BadgeDef[] = [
@@ -217,11 +262,14 @@ export const BADGES: BadgeDef[] = [
   { key: 'cap2_binario', icon: '💡', title: 'Mestre dos 0 e 1', description: 'Ativou a Peça 2' },
   { key: 'cap3_logica', icon: '🧭', title: 'Detetive Lógico', description: 'Ativou a Peça 3' },
   { key: 'cap4_pixels', icon: '🎨', title: 'Artista de Pixels', description: 'Ativou o Animal 100%' },
+  { key: 'cap5_debug', icon: '🐞', title: 'Caçador de Bugs', description: 'Consertou a Vila' },
+  { key: 'cap6_loops', icon: '🔁', title: 'Mestre dos Loops', description: 'Ligou o Moinho' },
   { key: 'story_teller', icon: '📖', title: 'Autor da História', description: 'Registrou no Diário' },
 ];
 
 export function getLevelInfo(xp: number): { level: number; label: string; nextXp: number } {
-  if (xp >= 400) return { level: 5, label: 'NÍVEL 05 · MESTRE L²F', nextXp: 500 };
+  if (xp >= 550) return { level: 6, label: 'NÍVEL 06 · GUARDIÃO DA VILA', nextXp: 700 };
+  if (xp >= 400) return { level: 5, label: 'NÍVEL 05 · MESTRE L²F', nextXp: 550 };
   if (xp >= 300) return { level: 4, label: 'NÍVEL 04 · COMANDANTE', nextXp: 400 };
   if (xp >= 200) return { level: 3, label: 'NÍVEL 03 · ENGENHEIRO', nextXp: 300 };
   if (xp >= 100) return { level: 2, label: 'NÍVEL 02 · PILOTO', nextXp: 200 };

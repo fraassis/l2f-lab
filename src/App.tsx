@@ -10,6 +10,8 @@ import { RobotGame } from './components/RobotGame';
 import { BinaryBridge } from './components/BinaryBridge';
 import { LogicMaze } from './components/LogicMaze';
 import { PixelFactory } from './components/PixelFactory';
+import { DebugHuntGame } from './components/DebugHuntGame';
+import { LoopMillGame } from './components/LoopMillGame';
 import { StoryJournalModal } from './components/StoryJournalModal';
 import { ParentDashboard } from './components/ParentDashboard';
 
@@ -580,6 +582,20 @@ export default function App() {
                 {activeChapter.key === 'cap4_pixels' && (
                   <PixelFactory
                     robotColor={explorer.robot_color}
+                    soundOn={soundOn}
+                    onComplete={(att) => handleChapterComplete(activeChapter, att)}
+                  />
+                )}
+                {activeChapter.key === 'cap5_debug' && (
+                  <DebugHuntGame
+                    robotName={explorer.robot_name}
+                    soundOn={soundOn}
+                    onComplete={(att) => handleChapterComplete(activeChapter, att)}
+                  />
+                )}
+                {activeChapter.key === 'cap6_loops' && (
+                  <LoopMillGame
+                    robotName={explorer.robot_name}
                     soundOn={soundOn}
                     onComplete={(att) => handleChapterComplete(activeChapter, att)}
                   />

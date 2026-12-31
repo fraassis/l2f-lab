@@ -2,9 +2,11 @@ export const TILE_SIZE = 48;
 export const MAP_COLS = 32;
 export const MAP_ROWS = 20;
 
+export type WorldZone = 'oficina' | 'vila';
+
 // Legenda dos tiles:
 // 0 = Grama | 1 = Caminho de Terra | 2 = Agua | 3 = Arvore (bloqueia)
-// 4 = Parede Oficina (bloqueia) | 5 = Piso Oficina | 6 = Ponte de Madeira
+// 4 = Parede (bloqueia) | 5 = Piso Oficina / Calcamento | 6 = Ponte de Madeira
 export type TileId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export function buildWorldMap(bridgeOpen: boolean, gateOpen = true): TileId[][] {
@@ -65,6 +67,57 @@ export function buildWorldMap(bridgeOpen: boolean, gateOpen = true): TileId[][] 
   const trees: [number, number][] = [
     [2, 11], [2, 17], [3, 17], [7, 17], [15, 4], [16, 4],
     [15, 10], [16, 15], [4, 23], [5, 28], [16, 23], [16, 28],
+  ];
+  trees.forEach(([r, c]) => {
+    map[r][c] = 3;
+  });
+
+  return map;
+}
+
+export function buildVillageMap(): TileId[][] {
+  const map: TileId[][] = Array.from({ length: MAP_ROWS }, () =>
+    Array.from({ length: MAP_COLS }, () => 0 as TileId)
+  );
+
+  // Bordas de arvores
+  for (let r = 0; r < MAP_ROWS; r++) {
+    for (let c = 0; c < MAP_COLS; c++) {
+      if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
+        map[r][c] = 3;
+      }
+    }
+  }
+
+  // Estrada principal Oeste -> Leste (chegada pelo Portal em col 2, row 11)
+  for (let c = 2; c <= 28; c++) {
+    map[11][c] = 1;
+    map[12][c] = 1;
+  }
+
+  // Praca Central de Calcamento da Vila (cols 10..20, rows 6..15)
+  for (let r = 6; r <= 15; r++) {
+    for (let c = 10; c <= 20; c++) {
+      map[r][c] = 5;
+    }
+  }
+
+  // Lago ornamentado ao sul (cols 23..28, rows 14..17)
+  for (let r = 14; r <= 17; r++) {
+    for (let c = 23; c <= 28; c++) {
+      map[r][c] = 2;
+    }
+  }
+
+  // Trilha norte para o Moinho (col 24, rows 5..11)
+  for (let r = 5; r <= 11; r++) {
+    map[r][24] = 1;
+  }
+
+  // Arvores decorativas da Vila
+  const trees: [number, number][] = [
+    [2, 5], [3, 8], [2, 15], [3, 21], [3, 27],
+    [16, 4], [17, 9], [16, 15], [7, 6], [8, 27],
   ];
   trees.forEach(([r, c]) => {
     map[r][c] = 3;

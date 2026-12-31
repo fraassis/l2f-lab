@@ -516,4 +516,186 @@ export function registerWorldArtHD(
     ctx.arc(5, 5, 4, 0, Math.PI * 2);
     ctx.fill();
   });
+
+  // 18. Calcamento da Vila das Engrenagens (48x48)
+  makeCanvas(scene, 'hd_cobble', S, S, (ctx) => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, S, S);
+    const tiles = [
+      [2, 2, 20, 20, '#64748b'],
+      [25, 2, 21, 20, '#526075'],
+      [2, 25, 21, 21, '#526075'],
+      [26, 25, 20, 21, '#64748b'],
+    ] as const;
+    tiles.forEach(([x, y, w, h, col]) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 4);
+      ctx.fill();
+    });
+  });
+
+  // 19. Portal Episodio 2 (Trancado vs Aberto)
+  [false, true].forEach((open) => {
+    makeCanvas(scene, open ? 'hd_portal_open' : 'hd_portal_locked', S, S, (ctx) => {
+      ctx.fillStyle = open ? 'rgba(56, 189, 248, 0.28)' : 'rgba(100, 116, 139, 0.22)';
+      ctx.beginPath();
+      ctx.arc(24, 24, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = open ? '#38bdf8' : '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(24, 24, 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = open ? '#0ea5e9' : '#334155';
+      ctx.beginPath();
+      ctx.arc(24, 24, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (open) {
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(24, 24, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  });
+
+  // 20. Fonte de Agua da Vila (96x96)
+  makeCanvas(scene, 'hd_fountain', 96, 96, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(48, 56, 40, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(48, 48, 36, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(48, 48, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(48, 46, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(48, 44, 6, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 21. Moinho / Torre de Energia (72x84)
+  makeCanvas(scene, 'hd_windmill', 72, 84, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(36, 76, 24, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base da torre
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(22, 24);
+    ctx.lineTo(50, 24);
+    ctx.lineTo(56, 74);
+    ctx.lineTo(16, 74);
+    ctx.closePath();
+    ctx.fill();
+
+    // Telhado
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.moveTo(36, 6);
+    ctx.lineTo(54, 26);
+    ctx.lineTo(18, 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pas do moinho
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(12, 16);
+    ctx.lineTo(60, 56);
+    ctx.moveTo(60, 16);
+    ctx.lineTo(12, 56);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(36, 36, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 22. Casa da Vila (96x84)
+  makeCanvas(scene, 'hd_house', 96, 84, (ctx) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.fillRect(8, 72, 80, 10);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(14, 34, 68, 42);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(48, 6);
+    ctx.lineTo(88, 36);
+    ctx.lineTo(8, 36);
+    ctx.closePath();
+    ctx.fill();
+    // Porta e janelas
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(40, 50, 16, 26);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(22, 46, 12, 12);
+    ctx.fillRect(62, 46, 12, 12);
+  });
+
+  // 23. Coruja-Byte (2o Animal Robotico na Vila) e Guardia da Vila
+  makeCanvas(scene, 'hd_owl_bot', S, S, (ctx) => {
+    ctx.fillStyle = '#a78bfa';
+    ctx.beginPath();
+    ctx.roundRect(12, 14, 24, 24, 8);
+    ctx.fill();
+    ctx.fillStyle = '#4c1d95';
+    ctx.fillRect(15, 19, 18, 9);
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(20, 23, 3, 0, Math.PI * 2);
+    ctx.arc(28, 23, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(22, 26); ctx.lineTo(26, 26); ctx.lineTo(24, 31);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_npc_guardian', S, S, (ctx) => {
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(24, 15, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.roundRect(14, 24, 20, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = '#065f46';
+    ctx.fillRect(15, 8, 18, 5);
+  });
+
+  makeCanvas(scene, 'hd_apple', 36, 36, (ctx) => {
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.24)';
+    ctx.beginPath();
+    ctx.arc(18, 19, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(18, 20, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(17, 7, 5, 4);
+  });
 }

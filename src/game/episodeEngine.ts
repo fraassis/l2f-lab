@@ -2,11 +2,22 @@ export function isWorkshopGateOpen(animalAwake: boolean, collectedSubs: string[]
   return animalAwake || collectedSubs.length > 0;
 }
 
+export function isEpisode2Unlocked(completedKeys: string[]): boolean {
+  return (
+    completedKeys.includes('cap1_robo') &&
+    completedKeys.includes('cap2_binario') &&
+    completedKeys.includes('cap3_logica') &&
+    completedKeys.includes('cap4_pixels')
+  );
+}
+
 export function getNextMissionHint(completedKeys: string[]): string {
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
   const logicDone = completedKeys.includes('cap3_logica');
   const pixelDone = completedKeys.includes('cap4_pixels');
+  const debugDone = completedKeys.includes('cap5_debug');
+  const loopsDone = completedKeys.includes('cap6_loops');
 
   if (!animalAwake) {
     return '🎯 Missão atual: Pegue a Célula de Energia no Baú da Oficina (esquerda)!';
@@ -20,7 +31,13 @@ export function getNextMissionHint(completedKeys: string[]): string {
   if (!pixelDone) {
     return '🎯 Missão atual: Desenhe a bandeira na Fábrica de Pixels!';
   }
-  return '🏆 Todas as 4 peças ativas! Explore o mapa ou leia o Diário!';
+  if (!debugDone) {
+    return '🌀 Episódio 2: Entre no Portal Leste e conserte os Bugs da Fonte na Vila!';
+  }
+  if (!loopsDone) {
+    return '🔁 Episódio 2: Ligue o Moinho dos Loops na Vila das Engrenagens!';
+  }
+  return '🏆 Episódios 1 e 2 completos! Explore a Vila ou escreva no Diário!';
 }
 
 export function computeExplorerLevel(xp: number): { level: number; title: string } {

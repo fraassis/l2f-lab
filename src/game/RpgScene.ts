@@ -1,10 +1,19 @@
 import Phaser from 'phaser';
 import { AnimalType, AvatarConfig } from '../types';
 import { AvatarDir } from './avatarPainter';
-import { MAP_COLS, MAP_ROWS, TILE_SIZE, TileId, buildWorldMap, isTileSolid } from './mapData';
+import {
+  MAP_COLS,
+  MAP_ROWS,
+  TILE_SIZE,
+  TileId,
+  WorldZone,
+  buildVillageMap,
+  buildWorldMap,
+  isTileSolid,
+} from './mapData';
 import { registerCharacterTextures } from './characterAdapter';
 import { registerWorldArtHD } from './worldArtHD';
-import { isWorkshopGateOpen } from './episodeEngine';
+import { isEpisode2Unlocked, isWorkshopGateOpen } from './episodeEngine';
 import { playCameraBump, playDoorUnlockFlash, playPickupBurst, playSquashPop } from './juice';
 
 const HALF = TILE_SIZE / 2;
@@ -18,10 +27,17 @@ export interface RpgInteractEvent {
     | 'bridge_panel'
     | 'logic_terminal'
     | 'pixel_terminal'
+    | 'portal_to_vila'
+    | 'portal_to_oficina'
+    | 'village_guardian'
+    | 'fountain_debug'
+    | 'windmill_loops'
+    | 'owl_bot'
     | 'sub_gear'
     | 'sub_cable'
     | 'sub_bolt'
-    | 'sub_disk';
+    | 'sub_disk'
+    | 'sub_apple';
   label: string;
 }
 
@@ -31,6 +47,7 @@ export interface RemotePlayerState {
   y: number;
   dir: AvatarDir;
   moving: boolean;
+  zone?: WorldZone;
   avatar?: AvatarConfig;
 }
 
@@ -40,11 +57,13 @@ export interface RpgSceneConfig {
   avatar: AvatarConfig;
   bridgeOpen: boolean;
   animalAwake: boolean;
+  ep2Open: boolean;
   collectedSubs: string[];
   reducedMotion?: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
   onNearbyChange: (ev: RpgInteractEvent | null) => void;
-  onMoveEmit?: (st: { x: number; y: number; dir: AvatarDir; moving: boolean }) => void;
+  onMoveEmit?: (st: { x: number; y: number; dir: AvatarDir; moving: boolean; zone: WorldZone }) => void;
+  onZoneChange?: (zone: WorldZone) => void;
 }
 
 interface WorldObject {
@@ -57,7 +76,9 @@ interface WorldObject {
 
 export class RpgScene extends Phaser.Scene {
   private cfg: RpgSceneConfig;
+  private zone: WorldZone = 'oficina';
   private grid: TileId[][] = [];
+  private worldGroup?: Phaser.GameObjects.Group;
   private bridgeSprites: Phaser.GameObjects.Image[] = [];
   private gateSprite?: Phaser.GameObjects.Image;
   private player!: Phaser.GameObjects.Sprite;
@@ -94,6 +115,14 @@ export class RpgScene extends Phaser.Scene {
     this.cfg.reducedMotion = val;
   }
 
+  public switchZone(nextZone: WorldZone): void {
+    if (!this.scene?.isActive() || this.zone === nextZone) return;
+    this.zone = nextZone;
+    this.cfg.onZoneChange?.(nextZone);
+    this.cameras.main.fadeIn(280, 10, 13, 18);
+    this.buildCurrentZone(nextZone === 'vila' ? { col: 3, row: 11 } : { col: 26, row: 12 });
+  }
+
   public playCollectFeedback(subId: string, label = '+25 ★'): void {
     if (!this.scene?.isActive()) return;
     const obj = this.interactables.find((i) => i.id === subId);
@@ -114,39 +143,50 @@ export class RpgScene extends Phaser.Scene {
     }
   }
 
-  public updateWorldState(bridgeOpen: boolean, animalAwake: boolean, collectedSubs: string[] = []): void {
+  public updateWorldState(
+    bridgeOpen: boolean,
+    animalAwake: boolean,
+    collectedSubs: string[] = [],
+    ep2Open = false
+  ): void {
     const prevBridge = this.cfg.bridgeOpen;
     this.cfg.bridgeOpen = bridgeOpen;
     this.cfg.animalAwake = animalAwake;
     this.cfg.collectedSubs = collectedSubs;
+    this.cfg.ep2Open = ep2Open || isEpisode2Unlocked([]);
 
-    const gateOpen = isWorkshopGateOpen(animalAwake, collectedSubs);
-    if (this.scene?.isActive()) {
+    if (!this.scene?.isActive()) return;
+
+    if (this.zone === 'oficina') {
+      const gateOpen = isWorkshopGateOpen(animalAwake, collectedSubs);
       this.grid = buildWorldMap(bridgeOpen, gateOpen);
       if (gateOpen && this.gateSprite) {
         playDoorUnlockFlash(this, this.gateSprite.x, this.gateSprite.y, Boolean(this.cfg.reducedMotion));
         this.gateSprite.destroy();
         this.gateSprite = undefined;
       }
-      this.interactables.forEach((obj) => {
-        if (obj.id.startsWith('sub_') && collectedSubs.includes(obj.id)) {
-          obj.sprite?.setVisible(false);
-        }
-        if (obj.id === 'chest_energy' && animalAwake) {
-          obj.sprite?.setTexture('hd_chest_open');
-        }
-      });
+      if (!prevBridge && bridgeOpen) {
+        this.spawnBridgeSprites();
+      }
     }
 
-    if (!prevBridge && bridgeOpen && this.scene?.isActive()) {
-      this.spawnBridgeSprites();
-    }
+    this.interactables.forEach((obj) => {
+      if (obj.id.startsWith('sub_') && collectedSubs.includes(obj.id)) {
+        obj.sprite?.setVisible(false);
+      }
+      if (obj.id === 'chest_energy' && animalAwake) {
+        obj.sprite?.setTexture('hd_chest_open');
+      }
+      if (obj.id === 'portal_to_vila') {
+        obj.sprite?.setTexture(this.cfg.ep2Open ? 'hd_portal_open' : 'hd_portal_locked');
+      }
+    });
 
     if (this.follower) {
       this.follower.setAlpha(animalAwake ? 1 : 0.78);
     }
     if (this.sparkEmitter) {
-      this.sparkEmitter.emitting = !animalAwake;
+      this.sparkEmitter.emitting = !animalAwake && this.zone === 'oficina';
     }
   }
 
@@ -154,7 +194,8 @@ export class RpgScene extends Phaser.Scene {
     this.remoteTarget = data;
     if (!this.scene?.isActive()) return;
 
-    if (!data) {
+    const sameZone = !data?.zone || data.zone === this.zone;
+    if (!data || !sameZone) {
       this.remoteSprite?.setVisible(false);
       this.remoteShadow?.setVisible(false);
       this.remoteLabel?.setVisible(false);
@@ -210,6 +251,7 @@ export class RpgScene extends Phaser.Scene {
     ];
     bridgeCoords.forEach(([r, c]) => {
       const sp = this.add.image(c * TILE_SIZE + HALF, r * TILE_SIZE + HALF, 'hd_bridge').setDepth(2);
+      this.worldGroup?.add(sp);
       this.bridgeSprites.push(sp);
     });
   }
@@ -252,144 +294,7 @@ export class RpgScene extends Phaser.Scene {
     registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
     this.ensureAnimations();
 
-    const gateOpen = isWorkshopGateOpen(this.cfg.animalAwake, this.cfg.collectedSubs);
-    this.grid = buildWorldMap(this.cfg.bridgeOpen, gateOpen);
-
-    // Renderizacao do mundo em resolucao nativa 48x48 HD
-    for (let r = 0; r < MAP_ROWS; r++) {
-      for (let c = 0; c < MAP_COLS; c++) {
-        const tid = this.grid[r][c];
-        const x = c * TILE_SIZE + HALF;
-        const y = r * TILE_SIZE + HALF;
-
-        if (tid === 2 || tid === 6) {
-          const water = this.add.sprite(x, y, 'hd_water_0').setDepth(0);
-          water.play('hd_water_anim');
-        } else if (tid === 1) {
-          this.add.image(x, y, 'hd_path').setDepth(0);
-        } else if (tid === 4) {
-          if (r === 9 && c === 5) {
-            this.add.image(x, y, 'hd_path').setDepth(0);
-            this.gateSprite = this.add.image(x, y, 'hd_wall_gate').setDepth(y);
-          } else {
-            this.add.image(x, y, 'hd_wall').setDepth(y);
-          }
-        } else if (tid === 5) {
-          this.add.image(x, y, 'hd_floor').setDepth(0);
-        } else {
-          const v = (r * 7 + c * 13) % 10;
-          const grassKey = v === 0 ? 'hd_grass_2' : v === 1 ? 'hd_grass_3' : v % 2 === 0 ? 'hd_grass_1' : 'hd_grass_0';
-          this.add.image(x, y, grassKey).setDepth(0);
-
-          if (tid === 3) {
-            this.add.image(x, y - 14, 'hd_tree').setDepth(y);
-          }
-        }
-      }
-    }
-
-    if (this.cfg.bridgeOpen) {
-      this.spawnBridgeSprites();
-    }
-
-    // Bancadas e sucatas na Oficina Mecanica
-    this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 4, 'hd_workbench').setDepth(4 * TILE_SIZE + HALF);
-    const scrapCoords: [number, number][] = [
-      [3, 4], [7, 8], [4, 8], [7, 4],
-    ];
-    scrapCoords.forEach(([c, r]) => {
-      this.add.image(c * TILE_SIZE + HALF, r * TILE_SIZE + HALF, 'hd_scrap').setDepth(r * TILE_SIZE + HALF);
-    });
-
-    // Vagalumes / particulas suaves na floresta
-    this.add.particles(14 * TILE_SIZE, 9 * TILE_SIZE, 'hd_spark', {
-      x: { min: -280, max: 360 },
-      y: { min: -240, max: 240 },
-      speed: { min: 6, max: 18 },
-      lifespan: 2600,
-      alpha: { start: 0.65, end: 0 },
-      scale: { start: 0.7, end: 0.1 },
-      tint: [0xfde047, 0x38bdf8, 0xa7f3d0],
-      frequency: 240,
-    }).setDepth(1800);
-
-    // Objetos, NPCs e Sub-itens colecionaveis do mundo RPG
-    const defs: { id: RpgInteractEvent['id']; label: string; col: number; row: number; tex: string; scale?: number }[] = [
-      { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'hd_npc_master' },
-      { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'hd_save' },
-      { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: this.cfg.animalAwake ? 'hd_chest_open' : 'hd_chest_closed' },
-      { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'hd_terminal' },
-      { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'hd_terminal' },
-      { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'hd_chest_closed' },
-      { id: 'sub_gear', label: 'Sucata: Engrenagem (+25 ★)', col: 3, row: 5, tex: 'hd_subitem' },
-      { id: 'sub_cable', label: 'Sucata: Cabo de Cobre (+25 ★)', col: 13, row: 5, tex: 'hd_subitem' },
-      { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'hd_subitem' },
-      { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'hd_subitem' },
-    ];
-
-    this.interactables = defs.map((d) => {
-      const ox = d.col * TILE_SIZE + HALF;
-      const oy = d.row * TILE_SIZE + HALF;
-      if (d.id === 'master') {
-        this.add.image(ox, oy + 16, 'hd_shadow').setDepth(oy - 1);
-      }
-      const sp = this.add.sprite(ox, oy, d.tex);
-      sp.setDepth(oy);
-      if (d.scale) sp.setScale(d.scale);
-      if (d.id === 'save_point' || d.id.startsWith('sub_')) {
-        this.tweens.add({ targets: sp, y: oy - 4, alpha: 0.72, duration: 750, yoyo: true, repeat: -1 });
-      }
-      if (d.id.startsWith('sub_') && this.cfg.collectedSubs.includes(d.id)) {
-        sp.setVisible(false);
-      }
-      return { id: d.id, label: d.label, col: d.col, row: d.row, sprite: sp };
-    });
-
-    // Animal Robotico encontrado entre as sucatas dentro da Oficina!
-    const botStartX = 6 * TILE_SIZE + HALF;
-    const botStartY = 7 * TILE_SIZE + HALF;
-    this.followerShadow = this.add.image(botStartX, botStartY + 16, 'hd_shadow').setDepth(botStartY - 1);
-    this.follower = this.add.sprite(botStartX, botStartY, 'hd_animal_bot').setDepth(botStartY);
-    this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.78);
-    this.interactables.push({
-      id: 'animal_bot',
-      label: 'Examinar Robô na Sucata',
-      col: 6,
-      row: 7,
-      sprite: this.follower,
-    });
-
-    // Jogador com Avatar Customizado HD em escala nativa
-    const startX = 5 * TILE_SIZE + HALF;
-    const startY = 7 * TILE_SIZE + HALF;
-    this.playerShadow = this.add.image(startX, startY + 18, 'hd_shadow').setDepth(startY - 1);
-    this.player = this.add.sprite(startX, startY, 'hero_down_0').setScale(1.12).setDepth(startY);
-    this.trail = [{ x: this.player.x, y: this.player.y }];
-
-    // Particulas de faisca no animal robotico enquanto desativado
-    this.sparkEmitter = this.add.particles(botStartX, botStartY, 'hd_spark', {
-      speed: { min: 22, max: 60 },
-      lifespan: 480,
-      scale: { start: 1.0, end: 0 },
-      tint: [0xfde047, 0x38bdf8],
-      frequency: 240,
-      emitting: !this.cfg.animalAwake,
-    }).setDepth(1900);
-
-    // Balao flutuante (!) sobre objeto proximo
-    this.alertIcon = this.add.sprite(0, 0, 'hd_alert').setDepth(1950).setVisible(false);
-    this.tweens.add({
-      targets: this.alertIcon,
-      y: '+=6',
-      duration: 380,
-      yoyo: true,
-      repeat: -1,
-    });
-
-    // Camera nativa 1.0x em 960x576 HD (sem zoom pixelado 16x16!)
-    this.cameras.main.setZoom(1.0);
-    this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
-    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+    this.buildCurrentZone({ col: 5, row: 7 });
 
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
@@ -404,6 +309,193 @@ export class RpgScene extends Phaser.Scene {
       this.wasd.space.on('down', () => this.triggerInteract());
       this.wasd.enter.on('down', () => this.triggerInteract());
     }
+  }
+
+  private buildCurrentZone(spawn: { col: number; row: number }): void {
+    this.worldGroup?.clear(true, true);
+    this.worldGroup = this.add.group();
+    this.bridgeSprites = [];
+    this.gateSprite = undefined;
+    this.interactables = [];
+    this.currentNearby = null;
+    this.cfg.onNearbyChange(null);
+
+    const addObj = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
+      this.worldGroup?.add(obj);
+      return obj;
+    };
+
+    const gateOpen = isWorkshopGateOpen(this.cfg.animalAwake, this.cfg.collectedSubs);
+    this.grid =
+      this.zone === 'oficina' ? buildWorldMap(this.cfg.bridgeOpen, gateOpen) : buildVillageMap();
+
+    for (let r = 0; r < MAP_ROWS; r++) {
+      for (let c = 0; c < MAP_COLS; c++) {
+        const tid = this.grid[r][c];
+        const x = c * TILE_SIZE + HALF;
+        const y = r * TILE_SIZE + HALF;
+
+        if (tid === 2 || tid === 6) {
+          const water = addObj(this.add.sprite(x, y, 'hd_water_0').setDepth(0));
+          water.play('hd_water_anim');
+        } else if (tid === 1) {
+          addObj(this.add.image(x, y, 'hd_path').setDepth(0));
+        } else if (tid === 4) {
+          if (this.zone === 'oficina' && r === 9 && c === 5) {
+            addObj(this.add.image(x, y, 'hd_path').setDepth(0));
+            this.gateSprite = addObj(this.add.image(x, y, 'hd_wall_gate').setDepth(y));
+          } else {
+            addObj(this.add.image(x, y, 'hd_wall').setDepth(y));
+          }
+        } else if (tid === 5) {
+          addObj(
+            this.add.image(x, y, this.zone === 'vila' ? 'hd_cobble' : 'hd_floor').setDepth(0)
+          );
+        } else {
+          const v = (r * 7 + c * 13) % 10;
+          const grassKey =
+            v === 0 ? 'hd_grass_2' : v === 1 ? 'hd_grass_3' : v % 2 === 0 ? 'hd_grass_1' : 'hd_grass_0';
+          addObj(this.add.image(x, y, grassKey).setDepth(0));
+
+          if (tid === 3) {
+            addObj(this.add.image(x, y - 14, 'hd_tree').setDepth(y));
+          }
+        }
+      }
+    }
+
+    type ObjDef = {
+      id: RpgInteractEvent['id'];
+      label: string;
+      col: number;
+      row: number;
+      tex: string;
+      shadow?: boolean;
+    };
+    let defs: ObjDef[] = [];
+
+    if (this.zone === 'oficina') {
+      if (this.cfg.bridgeOpen) this.spawnBridgeSprites();
+
+      addObj(this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 4, 'hd_workbench').setDepth(4 * TILE_SIZE + HALF));
+      const scrapCoords: [number, number][] = [
+        [3, 4], [7, 8], [4, 8], [7, 4],
+      ];
+      scrapCoords.forEach(([c, r]) => {
+        addObj(this.add.image(c * TILE_SIZE + HALF, r * TILE_SIZE + HALF, 'hd_scrap').setDepth(r * TILE_SIZE + HALF));
+      });
+
+      defs = [
+        { id: 'master', label: 'Falar com Mestre', col: 4, row: 5, tex: 'hd_npc_master', shadow: true },
+        { id: 'save_point', label: 'Ponto de Salvamento (Save Point)', col: 7, row: 5, tex: 'hd_save' },
+        { id: 'chest_energy', label: 'Baú: Célula de Energia', col: 3, row: 7, tex: this.cfg.animalAwake ? 'hd_chest_open' : 'hd_chest_closed' },
+        { id: 'bridge_panel', label: 'Painel da Ponte (0/1)', col: 18, row: 11, tex: 'hd_terminal' },
+        { id: 'logic_terminal', label: 'Terminal Lógico', col: 25, row: 8, tex: 'hd_terminal' },
+        { id: 'pixel_terminal', label: 'Fábrica de Pixels', col: 25, row: 14, tex: 'hd_chest_closed' },
+        { id: 'portal_to_vila', label: 'Portal: Vila das Engrenagens (Ep. 2)', col: 27, row: 12, tex: this.cfg.ep2Open ? 'hd_portal_open' : 'hd_portal_locked' },
+        { id: 'sub_gear', label: 'Sucata: Engrenagem (+25 ★)', col: 3, row: 5, tex: 'hd_subitem' },
+        { id: 'sub_cable', label: 'Sucata: Cabo de Cobre (+25 ★)', col: 13, row: 5, tex: 'hd_subitem' },
+        { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'hd_subitem' },
+        { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'hd_subitem' },
+      ];
+    } else {
+      // Mapa 2: Vila das Engrenagens
+      addObj(this.add.image(12 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
+      addObj(this.add.image(18 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
+      addObj(this.add.image(15 * TILE_SIZE + HALF, 10 * TILE_SIZE + HALF, 'hd_fountain').setDepth(10 * TILE_SIZE + HALF));
+      addObj(this.add.image(24 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 10, 'hd_windmill').setDepth(4 * TILE_SIZE + HALF));
+
+      defs = [
+        { id: 'portal_to_oficina', label: 'Voltar para a Oficina (Ep. 1)', col: 2, row: 11, tex: 'hd_portal_open' },
+        { id: 'village_guardian', label: 'Falar com Guardiã da Vila', col: 12, row: 9, tex: 'hd_npc_guardian', shadow: true },
+        { id: 'fountain_debug', label: 'Fonte da Vila (Missão 5 · Debug)', col: 15, row: 12, tex: 'hd_terminal' },
+        { id: 'windmill_loops', label: 'Moinho dos Loops (Missão 6)', col: 24, row: 6, tex: 'hd_terminal' },
+        { id: 'owl_bot', label: 'Conversar com Coruja-Byte', col: 17, row: 13, tex: 'hd_owl_bot', shadow: true },
+        { id: 'save_point', label: 'Save Point da Praça', col: 11, row: 13, tex: 'hd_save' },
+        { id: 'sub_apple', label: 'Combustível Limpo (+25 ★)', col: 18, row: 9, tex: 'hd_apple' },
+      ];
+    }
+
+    // Vagalumes / particulas suaves no mapa
+    addObj(
+      this.add.particles(14 * TILE_SIZE, 9 * TILE_SIZE, 'hd_spark', {
+        x: { min: -280, max: 360 },
+        y: { min: -240, max: 240 },
+        speed: { min: 6, max: 18 },
+        lifespan: 2600,
+        alpha: { start: 0.65, end: 0 },
+        scale: { start: 0.7, end: 0.1 },
+        tint: [0xfde047, 0x38bdf8, 0xa7f3d0],
+        frequency: 240,
+      }).setDepth(1800)
+    );
+
+    this.interactables = defs.map((d) => {
+      const ox = d.col * TILE_SIZE + HALF;
+      const oy = d.row * TILE_SIZE + HALF;
+      if (d.shadow) {
+        addObj(this.add.image(ox, oy + 16, 'hd_shadow').setDepth(oy - 1));
+      }
+      const sp = addObj(this.add.sprite(ox, oy, d.tex));
+      sp.setDepth(oy);
+      if (d.id === 'save_point' || d.id.startsWith('sub_') || d.id.startsWith('portal_')) {
+        this.tweens.add({ targets: sp, y: oy - 4, alpha: 0.76, duration: 750, yoyo: true, repeat: -1 });
+      }
+      if (d.id.startsWith('sub_') && this.cfg.collectedSubs.includes(d.id)) {
+        sp.setVisible(false);
+      }
+      return { id: d.id, label: d.label, col: d.col, row: d.row, sprite: sp };
+    });
+
+    // Jogador e animal seguidor
+    const startX = spawn.col * TILE_SIZE + HALF;
+    const startY = spawn.row * TILE_SIZE + HALF;
+
+    const botCol = this.zone === 'oficina' && !this.cfg.animalAwake ? 6 : spawn.col;
+    const botRow = this.zone === 'oficina' && !this.cfg.animalAwake ? 7 : spawn.row;
+    const botStartX = botCol * TILE_SIZE + HALF;
+    const botStartY = botRow * TILE_SIZE + HALF;
+
+    this.followerShadow = addObj(this.add.image(botStartX, botStartY + 16, 'hd_shadow').setDepth(botStartY - 1));
+    this.follower = addObj(this.add.sprite(botStartX, botStartY, 'hd_animal_bot').setDepth(botStartY));
+    this.follower.setAlpha(this.cfg.animalAwake ? 1 : 0.78);
+    if (this.zone === 'oficina') {
+      this.interactables.push({
+        id: 'animal_bot',
+        label: 'Examinar Robô na Sucata',
+        col: 6,
+        row: 7,
+        sprite: this.follower,
+      });
+    }
+
+    this.playerShadow = addObj(this.add.image(startX, startY + 18, 'hd_shadow').setDepth(startY - 1));
+    this.player = addObj(this.add.sprite(startX, startY, 'hero_down_0').setScale(1.12).setDepth(startY));
+    this.trail = [{ x: this.player.x, y: this.player.y }];
+
+    this.sparkEmitter = addObj(
+      this.add.particles(botStartX, botStartY, 'hd_spark', {
+        speed: { min: 22, max: 60 },
+        lifespan: 480,
+        scale: { start: 1.0, end: 0 },
+        tint: [0xfde047, 0x38bdf8],
+        frequency: 240,
+        emitting: !this.cfg.animalAwake && this.zone === 'oficina',
+      }).setDepth(1900)
+    );
+
+    this.alertIcon = addObj(this.add.sprite(0, 0, 'hd_alert').setDepth(1950).setVisible(false));
+    this.tweens.add({
+      targets: this.alertIcon,
+      y: '+=6',
+      duration: 380,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    this.cameras.main.setZoom(1.0);
+    this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
   }
 
   private canWalkTo(nx: number, ny: number): boolean {
@@ -474,7 +566,6 @@ export class RpgScene extends Phaser.Scene {
 
     this.playerShadow.setPosition(this.player.x, this.player.y + 18).setDepth(this.player.y - 1);
 
-    // Seguidor (Chrono Trigger style!) quando acordado
     if (this.cfg.animalAwake && this.trail.length > 14) {
       const target = this.trail[this.trail.length - 1];
       this.follower.x = Phaser.Math.Linear(this.follower.x, target.x, 0.16);
@@ -492,7 +583,6 @@ export class RpgScene extends Phaser.Scene {
       this.followerShadow?.setPosition(this.follower.x, this.follower.y + 16).setDepth(this.follower.y - 1);
     }
 
-    // Emitir posicao para o modo Co-op (~8 msgs/s para economizar cota mantendo fluidez)
     if (this.cfg.onMoveEmit) {
       const now = performance.now();
       if ((moved && now - this.lastEmitTime > 120) || (!moved && this.wasMoving)) {
@@ -502,12 +592,12 @@ export class RpgScene extends Phaser.Scene {
           y: Math.round(this.player.y),
           dir: this.facing,
           moving: moved,
+          zone: this.zone,
         });
       }
       this.wasMoving = moved;
     }
 
-    // Atualizar jogador remoto suavemente
     if (this.remoteSprite && this.remoteTarget && this.remoteSprite.visible) {
       this.remoteSprite.x = Phaser.Math.Linear(this.remoteSprite.x, this.remoteTarget.x, 0.25);
       this.remoteSprite.y = Phaser.Math.Linear(this.remoteSprite.y, this.remoteTarget.y, 0.25);
@@ -524,7 +614,6 @@ export class RpgScene extends Phaser.Scene {
       }
     }
 
-    // Checar objeto proximo para interacao
     let found: RpgInteractEvent | null = null;
     let foundPos: { x: number; y: number } | null = null;
     for (const obj of this.interactables) {

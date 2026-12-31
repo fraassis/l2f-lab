@@ -3,7 +3,8 @@ import Phaser from 'phaser';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AnimalDef, CHAPTERS, ChapterDef, PRELUDE_STORY, SUB_ITEMS } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
-import { formatSessionTimer, getNextMissionHint } from '../game/episodeEngine';
+import { WorldZone } from '../game/mapData';
+import { formatSessionTimer, getNextMissionHint, isEpisode2Unlocked } from '../game/episodeEngine';
 import { AvatarDir } from '../game/avatarPainter';
 import {
   playDoorOpenSound,
@@ -77,6 +78,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [sessionSecs, setSessionSecs] = useState(0);
+  const [currentZone, setCurrentZone] = useState<WorldZone>('oficina');
 
   const [coopEnabled, setCoopEnabled] = useState(false);
   const [roomCode, setRoomCode] = useState('OFICINA-01');
@@ -115,6 +117,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
 
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
+  const ep2Open = isEpisode2Unlocked(completedKeys);
 
   const nextHint = getNextMissionHint(completedKeys);
 
@@ -154,6 +157,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
         y: payload.y,
         dir: payload.dir as AvatarDir,
         moving: Boolean(payload.moving),
+        zone: payload.zone,
         avatar: payload.avatar,
       });
     });
@@ -198,10 +202,12 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       avatar,
       bridgeOpen,
       animalAwake,
+      ep2Open,
       collectedSubs,
       reducedMotion,
       onNearbyChange: (ev) => setNearby(ev),
       onInteract: (ev) => handleInteract(ev),
+      onZoneChange: (z) => setCurrentZone(z),
       onMoveEmit: (st) => {
         channelRef.current?.send({
           type: 'broadcast',
@@ -213,6 +219,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
             y: st.y,
             dir: st.dir,
             moving: st.moving,
+            zone: st.zone,
             avatar,
           },
         });
@@ -244,8 +251,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   }, [animal.type, robotColor, avatar]);
 
   useEffect(() => {
-    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake, collectedSubs);
-  }, [bridgeOpen, animalAwake, collectedSubs]);
+    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake, collectedSubs, ep2Open);
+  }, [bridgeOpen, animalAwake, collectedSubs, ep2Open]);
 
   function handleInteract(ev: RpgInteractEvent) {
     if (ev.id.startsWith('sub_')) {
@@ -324,6 +331,58 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
         actionLabel: 'Abrir Matriz de Pixels →',
         chapterToOpen: ch,
       });
+    } else if (ev.id === 'portal_to_vila') {
+      if (!ep2Open) {
+        const doneCount = ['cap1_robo', 'cap2_binario', 'cap3_logica', 'cap4_pixels'].filter((k) =>
+          completedKeys.includes(k)
+        ).length;
+        setDialog({
+          speaker: 'Portal Leste · Vila das Engrenagens',
+          portrait: '🌀',
+          text: `Este portal leva para o Episódio 2 (Vila das Engrenagens)! Complete as 4 peças do Episódio 1 primeiro (${doneCount}/4 prontas).`,
+        });
+      } else {
+        playDoorOpenSound(soundOn);
+        sceneRef.current?.switchZone('vila');
+        setDialog({
+          speaker: 'Episódio 2 · Vila das Engrenagens',
+          portrait: '🏘️',
+          text: 'Bem-vindos à Vila das Engrenagens! Os Bugs desligaram a Fonte da Praça e o Moinho de Energia. Conversem com a Guardiã e com a Coruja-Byte!',
+        });
+      }
+    } else if (ev.id === 'portal_to_oficina') {
+      playDoorOpenSound(soundOn);
+      sceneRef.current?.switchZone('oficina');
+    } else if (ev.id === 'village_guardian') {
+      setDialog({
+        speaker: 'Guardiã da Vila',
+        portrait: '🧑‍🌾',
+        text: `Que alegria ver você e ${robotName}! Uns insetos digitais chamados Bugs travaram nossa Fonte de Água (no centro da praça) e o Moinho dos Loops (ao norte). Podem ajudar?`,
+      });
+    } else if (ev.id === 'owl_bot') {
+      setDialog({
+        speaker: 'Coruja-Byte',
+        portrait: '🦉',
+        text: 'Uhuu! Eu sou a Coruja-Byte, guardiã dos livros da Vila! Dica: na Fonte você vai praticar Debug (caçar erros), e no Moinho vai usar Loops (repetições inteligentes)!',
+      });
+    } else if (ev.id === 'fountain_debug') {
+      const ch = CHAPTERS[4];
+      setDialog({
+        speaker: 'Fonte da Vila · Caça aos Bugs',
+        portrait: '🐞',
+        text: `${ch.techFact[0]} Encontre e conserte os 3 Bugs para a água limpa voltar a correr!`,
+        actionLabel: 'Caçar Bugs (Debug) →',
+        chapterToOpen: ch,
+      });
+    } else if (ev.id === 'windmill_loops') {
+      const ch = CHAPTERS[5];
+      setDialog({
+        speaker: 'Moinho dos Loops',
+        portrait: '🔁',
+        text: `${ch.techFact[0]} Use um único bloco de repetição para guiar ${robotName} até o gerador!`,
+        actionLabel: 'Programar Loop →',
+        chapterToOpen: ch,
+      });
     }
   }
 
@@ -334,7 +393,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   return (
     <div ref={shellRef} className="rpg-shell">
       <div className="rpg-topbar-hint">
-        <span className="mono-tag">{nextHint}</span>
+        <span className="mono-tag">
+          {currentZone === 'vila' ? '🏘️ VILA · ' : '🔧 OFICINA · '}
+          {nextHint}
+        </span>
         <div className="rpg-quick-tools">
           {supabase && (
             <>
