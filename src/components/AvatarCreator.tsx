@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ANIMALS, ROBOT_COLORS } from '../data/story';
-import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawIllustratedAvatarFrame } from '../game/avatarPainter';
-import { AnimalType, AvatarConfig, HairStyle, HatStyle } from '../types';
+import { AvatarDir, HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawIllustratedAvatarFrame } from '../game/avatarPainter';
+import { AnimalType, AvatarConfig, BackpackStyle, EyeStyle, HairStyle, HatStyle, OutfitStyle } from '../types';
 
 interface AvatarCreatorProps {
   name: string;
@@ -28,9 +28,31 @@ const HAIR_STYLES: { id: HairStyle; label: string }[] = [
 const HAT_STYLES: { id: HatStyle; label: string }[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'cap', label: '🧢 Boné' },
+  { id: 'headphones', label: '🎧 Fones' },
   { id: 'crown', label: '👑 Coroa' },
   { id: 'visor', label: '🤖 Visor' },
   { id: 'star', label: '⭐ Estrela' },
+];
+
+const EYE_STYLES: { id: EyeStyle; label: string }[] = [
+  { id: 'happy', label: '😊 Brilhante' },
+  { id: 'star', label: '🤩 Estrela' },
+  { id: 'wink', label: '😉 Piscando' },
+  { id: 'cool', label: '😎 Descolado' },
+];
+
+const OUTFIT_STYLES: { id: OutfitStyle; label: string }[] = [
+  { id: 'hoodie', label: '🧥 Moletom' },
+  { id: 'jacket', label: '⚡ Jaqueta L²F' },
+  { id: 'overalls', label: '👖 Jardineira' },
+  { id: 'tshirt', label: '👕 Camiseta' },
+];
+
+const BACKPACK_STYLES: { id: BackpackStyle; label: string }[] = [
+  { id: 'none', label: 'Nenhuma' },
+  { id: 'jetpack', label: '🚀 Jetpack' },
+  { id: 'cape', label: '🦸 Capa' },
+  { id: 'wings', label: '🦋 Asinhas' },
 ];
 
 export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
@@ -47,6 +69,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
   onSave,
 }) => {
   const previewRef = useRef<HTMLCanvasElement | null>(null);
+  const [previewDir, setPreviewDir] = useState<AvatarDir>('down');
 
   useEffect(() => {
     let idx = 0;
@@ -57,7 +80,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = true;
-      drawIllustratedAvatarFrame(ctx, avatar, seq[idx % seq.length], 192, 'down');
+      drawIllustratedAvatarFrame(ctx, avatar, seq[idx % seq.length], 192, previewDir);
     };
     render();
     const timer = window.setInterval(() => {
@@ -65,7 +88,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
       render();
     }, 240);
     return () => window.clearInterval(timer);
-  }, [avatar]);
+  }, [avatar, previewDir]);
 
   function randomize() {
     const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
@@ -75,7 +98,10 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
       hairColor: pick(HAIR_COLORS).hex,
       outfitColor: pick(OUTFIT_COLORS).hex,
       hat: pick(HAT_STYLES).id,
-      glasses: Math.random() > 0.5,
+      glasses: Math.random() > 0.65,
+      eyeStyle: pick(EYE_STYLES).id,
+      outfitStyle: pick(OUTFIT_STYLES).id,
+      backpack: pick(BACKPACK_STYLES).id,
     });
   }
 
@@ -87,6 +113,25 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
 
         <div className="avatar-stage">
           <canvas ref={previewRef} width={192} height={192} className="avatar-canvas" />
+        </div>
+
+        <div className="pill-row" style={{ marginTop: 10, justifyContent: 'center' }}>
+          {(
+            [
+              { d: 'down', l: 'Frente' },
+              { d: 'left', l: 'Lado' },
+              { d: 'up', l: 'Costas' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.d}
+              type="button"
+              className={`tab-pill ${previewDir === item.d ? 'is-active' : ''}`}
+              onClick={() => setPreviewDir(item.d)}
+            >
+              {item.l}
+            </button>
+          ))}
         </div>
 
         <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: 12 }} onClick={randomize}>
@@ -171,6 +216,34 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
           ))}
         </div>
 
+        <span className="field-label">Olhos & Expressão</span>
+        <div className="pill-row">
+          {EYE_STYLES.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className={`tab-pill ${(avatar.eyeStyle || 'happy') === e.id ? 'is-active' : ''}`}
+              onClick={() => onAvatarChange({ ...avatar, eyeStyle: e.id })}
+            >
+              {e.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="field-label">Estilo da Roupa</span>
+        <div className="pill-row">
+          {OUTFIT_STYLES.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className={`tab-pill ${(avatar.outfitStyle || 'hoodie') === o.id ? 'is-active' : ''}`}
+              onClick={() => onAvatarChange({ ...avatar, outfitStyle: o.id })}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
         <span className="field-label">Cor da Roupa</span>
         <div className="color-dots">
           {OUTFIT_COLORS.map((c) => (
@@ -195,6 +268,20 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
               onClick={() => onAvatarChange({ ...avatar, hat: h.id })}
             >
               {h.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="field-label">Mochila / Capa</span>
+        <div className="pill-row">
+          {BACKPACK_STYLES.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              className={`tab-pill ${(avatar.backpack || 'none') === b.id ? 'is-active' : ''}`}
+              onClick={() => onAvatarChange({ ...avatar, backpack: b.id })}
+            >
+              {b.label}
             </button>
           ))}
         </div>

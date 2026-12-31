@@ -1,7 +1,10 @@
 export type AnimalType = 'dog' | 'cat' | 'mouse' | 'frog' | 'bird';
 
 export type HairStyle = 'short' | 'spiky' | 'long' | 'curly' | 'ponytail';
-export type HatStyle = 'none' | 'cap' | 'crown' | 'visor' | 'star';
+export type HatStyle = 'none' | 'cap' | 'crown' | 'visor' | 'star' | 'headphones';
+export type EyeStyle = 'happy' | 'star' | 'wink' | 'cool';
+export type OutfitStyle = 'hoodie' | 'jacket' | 'overalls' | 'tshirt';
+export type BackpackStyle = 'none' | 'jetpack' | 'cape' | 'wings';
 
 export interface AvatarConfig {
   skin: string;
@@ -10,6 +13,9 @@ export interface AvatarConfig {
   outfitColor: string;
   hat: HatStyle;
   glasses: boolean;
+  eyeStyle?: EyeStyle;
+  outfitStyle?: OutfitStyle;
+  backpack?: BackpackStyle;
 }
 
 export interface Explorer {
