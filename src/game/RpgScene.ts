@@ -7,13 +7,14 @@ import {
   TILE_SIZE,
   TileId,
   WorldZone,
+  buildCaveMap,
   buildVillageMap,
   buildWorldMap,
   isTileSolid,
 } from './mapData';
 import { registerCharacterTextures } from './characterAdapter';
 import { registerWorldArtHD } from './worldArtHD';
-import { isEpisode2Unlocked, isWorkshopGateOpen } from './episodeEngine';
+import { isEpisode2Unlocked, isEpisode3Unlocked, isWorkshopGateOpen } from './episodeEngine';
 import { playCameraBump, playDoorUnlockFlash, playPickupBurst, playSquashPop } from './juice';
 
 const HALF = TILE_SIZE / 2;
@@ -29,15 +30,21 @@ export interface RpgInteractEvent {
     | 'pixel_terminal'
     | 'portal_to_vila'
     | 'portal_to_oficina'
+    | 'portal_to_caverna'
+    | 'portal_caverna_to_vila'
     | 'village_guardian'
     | 'fountain_debug'
     | 'windmill_loops'
     | 'owl_bot'
+    | 'fox_bot'
+    | 'coop_gate_terminal'
+    | 'megabug_core'
     | 'sub_gear'
     | 'sub_cable'
     | 'sub_bolt'
     | 'sub_disk'
-    | 'sub_apple';
+    | 'sub_apple'
+    | 'sub_crystal';
   label: string;
 }
 
@@ -58,6 +65,8 @@ export interface RpgSceneConfig {
   bridgeOpen: boolean;
   animalAwake: boolean;
   ep2Open: boolean;
+  ep3Open: boolean;
+  caveGateOpen: boolean;
   collectedSubs: string[];
   reducedMotion?: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
@@ -81,6 +90,10 @@ export class RpgScene extends Phaser.Scene {
   private worldGroup?: Phaser.GameObjects.Group;
   private bridgeSprites: Phaser.GameObjects.Image[] = [];
   private gateSprite?: Phaser.GameObjects.Image;
+  private caveWallSprites: Phaser.GameObjects.Image[] = [];
+  private plateA?: Phaser.GameObjects.Image;
+  private plateB?: Phaser.GameObjects.Image;
+  private caveBarrierUnlocked = false;
   private player!: Phaser.GameObjects.Sprite;
   private playerShadow!: Phaser.GameObjects.Image;
   private follower!: Phaser.GameObjects.Sprite;
@@ -117,10 +130,15 @@ export class RpgScene extends Phaser.Scene {
 
   public switchZone(nextZone: WorldZone): void {
     if (!this.scene?.isActive() || this.zone === nextZone) return;
+    const prev = this.zone;
     this.zone = nextZone;
     this.cfg.onZoneChange?.(nextZone);
     this.cameras.main.fadeIn(280, 10, 13, 18);
-    this.buildCurrentZone(nextZone === 'vila' ? { col: 3, row: 11 } : { col: 26, row: 12 });
+    let spawn = { col: 3, row: 11 };
+    if (nextZone === 'oficina') spawn = { col: 26, row: 12 };
+    else if (nextZone === 'vila' && prev === 'caverna') spawn = { col: 26, row: 12 };
+    else if (nextZone === 'caverna') spawn = { col: 3, row: 10 };
+    this.buildCurrentZone(spawn);
   }
 
   public playCollectFeedback(subId: string, label = '+25 ★'): void {
@@ -147,13 +165,17 @@ export class RpgScene extends Phaser.Scene {
     bridgeOpen: boolean,
     animalAwake: boolean,
     collectedSubs: string[] = [],
-    ep2Open = false
+    ep2Open = false,
+    ep3Open = false,
+    caveGateOpen = false
   ): void {
     const prevBridge = this.cfg.bridgeOpen;
     this.cfg.bridgeOpen = bridgeOpen;
     this.cfg.animalAwake = animalAwake;
     this.cfg.collectedSubs = collectedSubs;
     this.cfg.ep2Open = ep2Open || isEpisode2Unlocked([]);
+    this.cfg.ep3Open = ep3Open || isEpisode3Unlocked([]);
+    this.cfg.caveGateOpen = caveGateOpen;
 
     if (!this.scene?.isActive()) return;
 
@@ -180,7 +202,14 @@ export class RpgScene extends Phaser.Scene {
       if (obj.id === 'portal_to_vila') {
         obj.sprite?.setTexture(this.cfg.ep2Open ? 'hd_portal_open' : 'hd_portal_locked');
       }
+      if (obj.id === 'portal_to_caverna') {
+        obj.sprite?.setTexture(this.cfg.ep3Open ? 'hd_portal_open' : 'hd_portal_locked');
+      }
     });
+
+    if (this.zone === 'caverna' && caveGateOpen && !this.caveBarrierUnlocked) {
+      this.openCaveBarrier();
+    }
 
     if (this.follower) {
       this.follower.setAlpha(animalAwake ? 1 : 0.78);
@@ -315,6 +344,10 @@ export class RpgScene extends Phaser.Scene {
     this.worldGroup?.clear(true, true);
     this.worldGroup = this.add.group();
     this.bridgeSprites = [];
+    this.caveWallSprites = [];
+    this.plateA = undefined;
+    this.plateB = undefined;
+    this.caveBarrierUnlocked = this.cfg.caveGateOpen;
     this.gateSprite = undefined;
     this.interactables = [];
     this.currentNearby = null;
@@ -327,7 +360,11 @@ export class RpgScene extends Phaser.Scene {
 
     const gateOpen = isWorkshopGateOpen(this.cfg.animalAwake, this.cfg.collectedSubs);
     this.grid =
-      this.zone === 'oficina' ? buildWorldMap(this.cfg.bridgeOpen, gateOpen) : buildVillageMap();
+      this.zone === 'oficina'
+        ? buildWorldMap(this.cfg.bridgeOpen, gateOpen)
+        : this.zone === 'vila'
+          ? buildVillageMap()
+          : buildCaveMap(this.cfg.caveGateOpen);
 
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
@@ -358,12 +395,22 @@ export class RpgScene extends Phaser.Scene {
           if (this.zone === 'oficina' && r === 9 && c === 5) {
             addObj(this.add.image(x, y, 'hd_path').setDepth(0));
             this.gateSprite = addObj(this.add.image(x, y, 'hd_wall_gate').setDepth(y));
+          } else if (this.zone === 'caverna') {
+            addObj(this.add.image(x, y, 'hd_cave_floor').setDepth(0));
+            const wall = addObj(this.add.image(x, y, 'hd_cave_wall').setDepth(y));
+            if (c === 16 && (r === 10 || r === 11)) {
+              this.caveWallSprites.push(wall);
+            }
           } else {
             addObj(this.add.image(x, y, 'hd_wall').setDepth(y));
           }
         } else if (tid === 5) {
           addObj(
-            this.add.image(x, y, this.zone === 'vila' ? 'hd_cobble' : 'hd_floor').setDepth(0)
+            this.add.image(
+              x,
+              y,
+              this.zone === 'vila' ? 'hd_cobble' : this.zone === 'caverna' ? 'hd_cave_floor' : 'hd_floor'
+            ).setDepth(0)
           );
         } else {
           const v = (r * 7 + c * 13) % 10;
@@ -422,7 +469,7 @@ export class RpgScene extends Phaser.Scene {
         { id: 'sub_bolt', label: 'Sucata: Parafuso (+25 ★)', col: 10, row: 12, tex: 'hd_subitem' },
         { id: 'sub_disk', label: 'Item Raro: Disquete (+25 ★)', col: 26, row: 11, tex: 'hd_subitem' },
       ];
-    } else {
+    } else if (this.zone === 'vila') {
       // Mapa 2: Vila das Engrenagens
       addObj(this.add.image(12 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
       addObj(this.add.image(18 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
@@ -445,12 +492,32 @@ export class RpgScene extends Phaser.Scene {
 
       defs = [
         { id: 'portal_to_oficina', label: 'Voltar para a Oficina (Ep. 1)', col: 2, row: 11, tex: 'hd_portal_open' },
+        { id: 'portal_to_caverna', label: 'Portal: Caverna dos Bugs (Ep. 3)', col: 27, row: 12, tex: this.cfg.ep3Open ? 'hd_portal_open' : 'hd_portal_locked' },
         { id: 'village_guardian', label: 'Falar com Guardiã da Vila', col: 12, row: 9, tex: 'hd_npc_guardian', shadow: true },
         { id: 'fountain_debug', label: 'Fonte da Vila (Missão 5 · Debug)', col: 15, row: 12, tex: 'hd_terminal' },
         { id: 'windmill_loops', label: 'Moinho dos Loops (Missão 6)', col: 24, row: 6, tex: 'hd_terminal' },
         { id: 'owl_bot', label: 'Conversar com Coruja-Byte', col: 17, row: 13, tex: 'hd_owl_bot', shadow: true },
         { id: 'save_point', label: 'Save Point da Praça', col: 11, row: 13, tex: 'hd_save' },
         { id: 'sub_apple', label: 'Combustível Limpo (+25 ★)', col: 18, row: 9, tex: 'hd_apple' },
+      ];
+    }
+
+    if (this.zone === 'caverna') {
+      // Mapa 3: Caverna dos Bugs (Placas Co-op A & B + Grande Nucleo)
+      this.plateA = addObj(this.add.image(13 * TILE_SIZE + HALF, 8 * TILE_SIZE + HALF, 'hd_plate_off').setDepth(1));
+      this.plateB = addObj(this.add.image(13 * TILE_SIZE + HALF, 13 * TILE_SIZE + HALF, 'hd_plate_off').setDepth(1));
+      addObj(
+        this.add.image(25 * TILE_SIZE + HALF, 10 * TILE_SIZE + HALF, 'hd_glow_warm')
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1)
+      );
+
+      defs = [
+        { id: 'portal_caverna_to_vila', label: 'Voltar para a Vila (Ep. 2)', col: 2, row: 10, tex: 'hd_portal_open' },
+        { id: 'coop_gate_terminal', label: 'Porta Dupla E / OU (Missão 7)', col: 15, row: 10, tex: 'hd_terminal' },
+        { id: 'fox_bot', label: 'Conversar com Raposa-Pixel', col: 8, row: 8, tex: 'hd_fox_bot', shadow: true },
+        { id: 'sub_crystal', label: 'Cristal de Memória (+25 ★)', col: 9, row: 14, tex: 'hd_crystal' },
+        { id: 'megabug_core', label: 'Grande Núcleo · Megabug (Missão 8)', col: 25, row: 10, tex: 'hd_megabug' },
       ];
     }
 
@@ -685,5 +752,34 @@ export class RpgScene extends Phaser.Scene {
       this.currentNearby = found;
       this.cfg.onNearbyChange(found);
     }
+
+    // Mecânica das Placas Co-op na Caverna (Botao A e Botao B)
+    if (this.zone === 'caverna' && this.plateA && this.plateB && !this.caveBarrierUnlocked) {
+      const distPlayerA = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.plateA.x, this.plateA.y);
+      const distPlayerB = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.plateB.x, this.plateB.y);
+      const peerActive = this.remoteSprite && this.remoteSprite.visible;
+      const distPeerA = peerActive ? Phaser.Math.Distance.Between(this.remoteSprite!.x, this.remoteSprite!.y, this.plateA.x, this.plateA.y) : 999;
+      const distPeerB = peerActive ? Phaser.Math.Distance.Between(this.remoteSprite!.x, this.remoteSprite!.y, this.plateB.x, this.plateB.y) : 999;
+
+      const onA = distPlayerA < 34 || distPeerA < 34;
+      const onB = distPlayerB < 34 || distPeerB < 34;
+      this.plateA.setTexture(onA ? 'hd_plate_on' : 'hd_plate_off');
+      this.plateB.setTexture(onB ? 'hd_plate_on' : 'hd_plate_off');
+
+      if (onA && onB) {
+        this.openCaveBarrier();
+      }
+    }
+  }
+
+  private openCaveBarrier(): void {
+    if (this.caveBarrierUnlocked) return;
+    this.caveBarrierUnlocked = true;
+    this.grid = buildCaveMap(true);
+    this.caveWallSprites.forEach((w) => {
+      playDoorUnlockFlash(this, w.x, w.y, Boolean(this.cfg.reducedMotion));
+      w.destroy();
+    });
+    this.caveWallSprites = [];
   }
 }

@@ -743,4 +743,104 @@ export function registerWorldArtHD(
     ctx.arc(38, 38, 6, 0, Math.PI * 2);
     ctx.fill();
   });
+
+  // 25. Caverna dos Bugs HD (piso, parede rochosa, cristal, Raposa-Pixel, Megabug, botoes)
+  makeCanvas(scene, 'hd_cave_floor', S, S, (ctx) => {
+    ctx.fillStyle = '#1e1b2e';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#26223a';
+    ctx.fillRect(2, 2, S - 4, S - 4);
+    ctx.fillStyle = '#312b4b';
+    ctx.beginPath();
+    ctx.roundRect(10, 14, 12, 8, 3);
+    ctx.roundRect(28, 30, 10, 7, 3);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_cave_wall', S, S, (ctx) => {
+    ctx.fillStyle = '#0f0d1a';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#3b3355';
+    ctx.beginPath();
+    ctx.roundRect(2, 4, S - 4, S - 8, 8);
+    ctx.fill();
+    ctx.fillStyle = '#524778';
+    ctx.fillRect(8, 8, S - 16, 10);
+  });
+
+  makeCanvas(scene, 'hd_crystal', 36, 36, (ctx) => {
+    ctx.fillStyle = 'rgba(167, 139, 250, 0.28)';
+    ctx.beginPath();
+    ctx.arc(18, 18, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a78bfa';
+    ctx.beginPath();
+    ctx.moveTo(18, 4);
+    ctx.lineTo(28, 18);
+    ctx.lineTo(18, 32);
+    ctx.lineTo(8, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ede9fe';
+    ctx.beginPath();
+    ctx.moveTo(18, 8);
+    ctx.lineTo(23, 18);
+    ctx.lineTo(18, 25);
+    ctx.lineTo(13, 18);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_fox_bot', S, S, (ctx) => {
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.roundRect(12, 16, 24, 22, 6);
+    ctx.fill();
+    // Orelhas de raposa
+    ctx.beginPath();
+    ctx.moveTo(12, 18); ctx.lineTo(16, 7); ctx.lineTo(21, 16);
+    ctx.moveTo(27, 16); ctx.lineTo(32, 7); ctx.lineTo(36, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(17, 27, 14, 8);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(17, 21, 4, 4);
+    ctx.fillRect(27, 21, 4, 4);
+  });
+
+  makeCanvas(scene, 'hd_megabug', 64, 64, (ctx) => {
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+    ctx.beginPath();
+    ctx.arc(32, 34, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(32, 34, 20, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(20, 26, 24, 10);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(23, 29, 6, 5);
+    ctx.fillRect(35, 29, 6, 5);
+    // Antenas
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(24, 20); ctx.lineTo(16, 10);
+    ctx.moveTo(40, 20); ctx.lineTo(48, 10);
+    ctx.stroke();
+  });
+
+  [false, true].forEach((on) => {
+    makeCanvas(scene, on ? 'hd_plate_on' : 'hd_plate_off', S, S, (ctx) => {
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 36, 36, 6);
+      ctx.fill();
+      ctx.fillStyle = on ? '#10b981' : '#f59e0b';
+      ctx.beginPath();
+      ctx.roundRect(12, 12, 24, 24, 4);
+      ctx.fill();
+    });
+  });
 }

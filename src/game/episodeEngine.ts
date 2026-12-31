@@ -11,6 +11,14 @@ export function isEpisode2Unlocked(completedKeys: string[]): boolean {
   );
 }
 
+export function isEpisode3Unlocked(completedKeys: string[]): boolean {
+  return (
+    isEpisode2Unlocked(completedKeys) &&
+    completedKeys.includes('cap5_debug') &&
+    completedKeys.includes('cap6_loops')
+  );
+}
+
 export function getNextMissionHint(completedKeys: string[]): string {
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
@@ -18,6 +26,8 @@ export function getNextMissionHint(completedKeys: string[]): string {
   const pixelDone = completedKeys.includes('cap4_pixels');
   const debugDone = completedKeys.includes('cap5_debug');
   const loopsDone = completedKeys.includes('cap6_loops');
+  const coopGateDone = completedKeys.includes('cap7_coop_gate');
+  const bossDone = completedKeys.includes('cap8_boss_bug');
 
   if (!animalAwake) {
     return '🎯 Missão atual: Pegue a Célula de Energia no Baú da Oficina (esquerda)!';
@@ -37,7 +47,13 @@ export function getNextMissionHint(completedKeys: string[]): string {
   if (!loopsDone) {
     return '🔁 Episódio 2: Ligue o Moinho dos Loops na Vila das Engrenagens!';
   }
-  return '🏆 Episódios 1 e 2 completos! Explore a Vila ou escreva no Diário!';
+  if (!coopGateDone) {
+    return '⚡ Episódio 3: Entre no Portal da Caverna e abra a Porta E / OU!';
+  }
+  if (!bossDone) {
+    return '👑 Episódio 3: Reprograme o Megabug no Grande Núcleo da Caverna!';
+  }
+  return '🏆 Campanha completa (Ep. 1–3)! Explore os mundos ou escreva no Diário!';
 }
 
 export function computeExplorerLevel(xp: number): { level: number; title: string } {

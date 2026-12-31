@@ -12,6 +12,8 @@ import { LogicMaze } from './components/LogicMaze';
 import { PixelFactory } from './components/PixelFactory';
 import { DebugHuntGame } from './components/DebugHuntGame';
 import { LoopMillGame } from './components/LoopMillGame';
+import { LogicGatesGame } from './components/LogicGatesGame';
+import { BossDebugGame } from './components/BossDebugGame';
 import { StoryJournalModal } from './components/StoryJournalModal';
 import { ParentDashboard } from './components/ParentDashboard';
 
@@ -595,6 +597,20 @@ export default function App() {
                 )}
                 {activeChapter.key === 'cap6_loops' && (
                   <LoopMillGame
+                    robotName={explorer.robot_name}
+                    soundOn={soundOn}
+                    onComplete={(att) => handleChapterComplete(activeChapter, att)}
+                  />
+                )}
+                {activeChapter.key === 'cap7_coop_gate' && (
+                  <LogicGatesGame
+                    robotName={explorer.robot_name}
+                    soundOn={soundOn}
+                    onComplete={(att) => handleChapterComplete(activeChapter, att)}
+                  />
+                )}
+                {activeChapter.key === 'cap8_boss_bug' && (
+                  <BossDebugGame
                     robotName={explorer.robot_name}
                     soundOn={soundOn}
                     onComplete={(att) => handleChapterComplete(activeChapter, att)}

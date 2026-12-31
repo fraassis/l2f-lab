@@ -59,6 +59,13 @@ export const SUB_ITEMS: SubItemDef[] = [
     xp: 25,
     fact: 'Frutas e água dão energia limpa de verdade para você pensar bem — assim como a bateria limpa do robô!',
   },
+  {
+    key: 'sub_crystal',
+    icon: '💎',
+    name: 'Cristal de Memória',
+    xp: 25,
+    fact: 'Memória RAM e SSD guardam os dados dos jogos bem rápido — como cristais cheios de informação!',
+  },
 ];
 
 export interface ChapterDef {
@@ -255,6 +262,44 @@ export const CHAPTERS: ChapterDef[] = [
       'A dupla descobriu que repetir com inteligência é um superpoder da programação!',
     ],
   },
+  {
+    number: 7,
+    key: 'cap7_coop_gate',
+    title: 'Missão 7 · Portas E / OU',
+    subtitle: 'Episódio 3 · Caverna dos Bugs',
+    artifactName: 'Chave Lógica E/OU',
+    artifactIcon: '⚡',
+    storyIntro: 'Na entrada da Caverna dos Bugs, duas travas de energia exigem trabalho em equipe! Aprenda quando usar "E" (os dois juntos) e "OU" (qualquer um dos dois).',
+    techFact: [
+      'Na programação, "E" (AND) só liga se TODAS as condições forem verdadeiras ao mesmo tempo — igual a 2 botões apertados juntos!',
+      'Já "OU" (OR) liga quando pelo menos UMA condição for verdadeira!',
+    ],
+    concept: 'Portas Lógicas (E / OU)',
+    xpReward: 140,
+    storyChoices: [
+      'A dupla apertou os dois botões juntos e abriu a câmara secreta!',
+      'A Raposa-Pixel apareceu na caverna aplaudindo a parceria!',
+    ],
+  },
+  {
+    number: 8,
+    key: 'cap8_boss_bug',
+    title: 'Missão 8 · O Grande Núcleo',
+    subtitle: 'Episódio 3 · Reprogramando o Megabug',
+    artifactName: 'Núcleo da Cidade',
+    artifactIcon: '👑',
+    storyIntro: 'No coração da caverna, o Megabug bagunçou o Grande Núcleo da Cidade! Use tudo o que aprendeu (Sequência, Binário e Loop) para transformá-lo em amigo.',
+    techFact: [
+      'Programas grandes juntam várias ideias: passos em ordem, 0 e 1, decisões e repetições!',
+      'Quando entendemos como um sistema funciona, podemos consertar qualquer problema com criatividade.',
+    ],
+    concept: 'Projeto Final · Tudo Junto!',
+    xpReward: 180,
+    storyChoices: [
+      'O Megabug virou o Mega-Bot amigo e toda a cidade brilhou em festa!',
+      'Pai e filho salvaram a história inteira no Grande Diário L²F!',
+    ],
+  },
 ];
 
 export const BADGES: BadgeDef[] = [
@@ -264,11 +309,14 @@ export const BADGES: BadgeDef[] = [
   { key: 'cap4_pixels', icon: '🎨', title: 'Artista de Pixels', description: 'Ativou o Animal 100%' },
   { key: 'cap5_debug', icon: '🐞', title: 'Caçador de Bugs', description: 'Consertou a Vila' },
   { key: 'cap6_loops', icon: '🔁', title: 'Mestre dos Loops', description: 'Ligou o Moinho' },
+  { key: 'cap7_coop_gate', icon: '⚡', title: 'Guardião E / OU', description: 'Abriu a Caverna' },
+  { key: 'cap8_boss_bug', icon: '👑', title: 'Herói dos Circuitos', description: 'Reprogramou o Megabug' },
   { key: 'story_teller', icon: '📖', title: 'Autor da História', description: 'Registrou no Diário' },
 ];
 
 export function getLevelInfo(xp: number): { level: number; label: string; nextXp: number } {
-  if (xp >= 550) return { level: 6, label: 'NÍVEL 06 · GUARDIÃO DA VILA', nextXp: 700 };
+  if (xp >= 750) return { level: 7, label: 'NÍVEL 07 · HERÓI DOS CIRCUITOS', nextXp: 1000 };
+  if (xp >= 550) return { level: 6, label: 'NÍVEL 06 · GUARDIÃO DA VILA', nextXp: 750 };
   if (xp >= 400) return { level: 5, label: 'NÍVEL 05 · MESTRE L²F', nextXp: 550 };
   if (xp >= 300) return { level: 4, label: 'NÍVEL 04 · COMANDANTE', nextXp: 400 };
   if (xp >= 200) return { level: 3, label: 'NÍVEL 03 · ENGENHEIRO', nextXp: 300 };

@@ -4,7 +4,7 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 import { AnimalDef, CHAPTERS, ChapterDef, PRELUDE_STORY, SUB_ITEMS } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
 import { WorldZone } from '../game/mapData';
-import { formatSessionTimer, getNextMissionHint, isEpisode2Unlocked } from '../game/episodeEngine';
+import { formatSessionTimer, getNextMissionHint, isEpisode2Unlocked, isEpisode3Unlocked } from '../game/episodeEngine';
 import { AvatarDir } from '../game/avatarPainter';
 import {
   playDoorOpenSound,
@@ -118,6 +118,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const animalAwake = completedKeys.includes('cap1_robo');
   const bridgeOpen = completedKeys.includes('cap2_binario');
   const ep2Open = isEpisode2Unlocked(completedKeys);
+  const ep3Open = isEpisode3Unlocked(completedKeys);
+  const caveGateOpen = completedKeys.includes('cap7_coop_gate');
 
   const nextHint = getNextMissionHint(completedKeys);
 
@@ -203,6 +205,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       bridgeOpen,
       animalAwake,
       ep2Open,
+      ep3Open,
+      caveGateOpen,
       collectedSubs,
       reducedMotion,
       onNearbyChange: (ev) => setNearby(ev),
@@ -251,8 +255,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   }, [animal.type, robotColor, avatar]);
 
   useEffect(() => {
-    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake, collectedSubs, ep2Open);
-  }, [bridgeOpen, animalAwake, collectedSubs, ep2Open]);
+    sceneRef.current?.updateWorldState(bridgeOpen, animalAwake, collectedSubs, ep2Open, ep3Open, caveGateOpen);
+  }, [bridgeOpen, animalAwake, collectedSubs, ep2Open, ep3Open, caveGateOpen]);
 
   function handleInteract(ev: RpgInteractEvent) {
     if (ev.id.startsWith('sub_')) {
@@ -383,6 +387,49 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
         actionLabel: 'Programar Loop →',
         chapterToOpen: ch,
       });
+    } else if (ev.id === 'portal_to_caverna') {
+      if (!ep3Open) {
+        setDialog({
+          speaker: 'Portal da Caverna · Episódio 3',
+          portrait: '⚡',
+          text: 'Complete a Missão 5 (Fonte) e a Missão 6 (Moinho) na Vila para energizar o Portal da Caverna dos Bugs!',
+        });
+      } else {
+        playDoorOpenSound(soundOn);
+        sceneRef.current?.switchZone('caverna');
+        setDialog({
+          speaker: 'Episódio 3 · Caverna dos Bugs',
+          portrait: '🦊',
+          text: 'Bem-vindos à Caverna dos Bugs! Aqui há placas de pressão Co-op (A e B) e o Grande Núcleo do Megabug. Conversem com a Raposa-Pixel!',
+        });
+      }
+    } else if (ev.id === 'portal_caverna_to_vila') {
+      playDoorOpenSound(soundOn);
+      sceneRef.current?.switchZone('vila');
+    } else if (ev.id === 'fox_bot') {
+      setDialog({
+        speaker: 'Raposa-Pixel',
+        portrait: '🦊',
+        text: 'Olá, dupla! A barreira da caverna usa uma Porta Lógica E (AND): em Co-op, um pisa no botão de cima e o outro no de baixo, ou resolvam o Terminal da Porta Dupla!',
+      });
+    } else if (ev.id === 'coop_gate_terminal') {
+      const ch = CHAPTERS[6];
+      setDialog({
+        speaker: 'Porta Dupla E / OU',
+        portrait: '⚡',
+        text: `${ch.techFact[0]} Resolva as travas lógicas para abrir a câmara do Grande Núcleo!`,
+        actionLabel: 'Abrir Portas E / OU →',
+        chapterToOpen: ch,
+      });
+    } else if (ev.id === 'megabug_core') {
+      const ch = CHAPTERS[7];
+      setDialog({
+        speaker: 'Grande Núcleo · Megabug',
+        portrait: '👑',
+        text: `${ch.techFact[0]} Chegou a hora de juntar Binário, Loop e Debug para reprogramar o Megabug!`,
+        actionLabel: 'Reprogramar Megabug →',
+        chapterToOpen: ch,
+      });
     }
   }
 
@@ -394,7 +441,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
     <div ref={shellRef} className="rpg-shell">
       <div className="rpg-topbar-hint">
         <span className="mono-tag">
-          {currentZone === 'vila' ? '🏘️ VILA · ' : '🔧 OFICINA · '}
+          {currentZone === 'caverna' ? '💎 CAVERNA · ' : currentZone === 'vila' ? '🏘️ VILA · ' : '🔧 OFICINA · '}
           {nextHint}
         </span>
         <div className="rpg-quick-tools">

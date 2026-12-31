@@ -2,7 +2,7 @@ export const TILE_SIZE = 48;
 export const MAP_COLS = 32;
 export const MAP_ROWS = 20;
 
-export type WorldZone = 'oficina' | 'vila';
+export type WorldZone = 'oficina' | 'vila' | 'caverna';
 
 // Legenda dos tiles:
 // 0 = Grama | 1 = Caminho de Terra | 2 = Agua | 3 = Arvore (bloqueia)
@@ -122,6 +122,46 @@ export function buildVillageMap(): TileId[][] {
   trees.forEach(([r, c]) => {
     map[r][c] = 3;
   });
+
+  return map;
+}
+
+export function buildCaveMap(innerGateOpen = false): TileId[][] {
+  const map: TileId[][] = Array.from({ length: MAP_ROWS }, () =>
+    Array.from({ length: MAP_COLS }, () => 5 as TileId)
+  );
+
+  // Paredes rochosas ao redor da Caverna
+  for (let r = 0; r < MAP_ROWS; r++) {
+    for (let c = 0; c < MAP_COLS; c++) {
+      if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
+        map[r][c] = 4;
+      }
+    }
+  }
+
+  // Barreira interna dividindo entrada (cols 1..15) da camara do Megabug (cols 17..30)
+  for (let r = 1; r < MAP_ROWS - 1; r++) {
+    map[r][16] = 4;
+  }
+  if (innerGateOpen) {
+    map[10][16] = 1;
+    map[11][16] = 1;
+  }
+
+  // Rio subterraneo luminoso no sul
+  for (let c = 4; c <= 14; c++) {
+    map[15][c] = 2;
+    map[16][c] = 2;
+  }
+
+  // Trilha luminosa principal
+  for (let c = 2; c <= 27; c++) {
+    if (c !== 16 || innerGateOpen) {
+      map[10][c] = 1;
+      map[11][c] = 1;
+    }
+  }
 
   return map;
 }
