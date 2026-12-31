@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { AnimalDef, CHAPTERS, ChapterDef, PRELUDE_STORY, SUB_ITEMS } from '../data/story';
+import { AnimalDef, CHAPTERS, ChapterDef, SUB_ITEMS } from '../data/story';
 import { RpgInteractEvent, RpgScene } from '../game/RpgScene';
 import { WorldZone } from '../game/mapData';
 import { formatSessionTimer, getNextMissionHint, isEpisode2Unlocked, isEpisode3Unlocked } from '../game/episodeEngine';
@@ -16,6 +16,7 @@ import {
 } from '../lib/sound';
 import { supabase } from '../lib/supabase';
 import { AvatarConfig } from '../types';
+import { PrologueModal } from './PrologueModal';
 import { RpgDialogBox } from './RpgDialogBox';
 import { VirtualJoystick } from './VirtualJoystick';
 
@@ -61,16 +62,10 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const myPeerIdRef = useRef<string>(crypto.randomUUID());
 
   const [nearby, setNearby] = useState<RpgInteractEvent | null>(null);
-  const [dialog, setDialog] = useState<DialogState | null>(() => {
-    if (completedKeys.length === 0 && collectedSubs.length === 0) {
-      return {
-        speaker: 'Prelúdio · Oficina de Sucatas',
-        portrait: '🔧',
-        text: PRELUDE_STORY,
-      };
-    }
-    return null;
-  });
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [showPrologue, setShowPrologue] = useState<boolean>(
+    () => completedKeys.length === 0 && collectedSubs.length === 0
+  );
   const [showTouchPad, setShowTouchPad] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   );
@@ -502,6 +497,14 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           >
             {sessionSecs >= 1200 ? `💧 ${formatSessionTimer(sessionSecs)} · Pausa` : `⏱️ ${formatSessionTimer(sessionSecs)}`}
           </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowPrologue(true)}
+            title="Rever a história de introdução"
+          >
+            📖 Prólogo
+          </button>
           <button type="button" className="btn btn-secondary" onClick={toggleFullscreen}>
             {isFullscreen ? '🗗 Sair Tela Cheia' : '⛶ Tela Cheia'}
           </button>
@@ -558,6 +561,16 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           {nearby ? `[A] ${nearby.label}` : 'Aproxime-se de um NPC, Baú ou Painel'}
         </button>
       </div>
+
+      {showPrologue && (
+        <PrologueModal
+          explorerName={explorerName}
+          animal={animal}
+          robotName={robotName}
+          soundOn={soundOn}
+          onFinish={() => setShowPrologue(false)}
+        />
+      )}
 
       {dialog && (
         <RpgDialogBox
