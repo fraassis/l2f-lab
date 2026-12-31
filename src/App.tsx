@@ -399,7 +399,9 @@ export default function App() {
               <label className="field-label" htmlFor="auth-email">E-mail do Pai / Responsável</label>
               <input
                 id="auth-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 className="field-input"
                 required
                 value={email}
@@ -410,7 +412,9 @@ export default function App() {
               <label className="field-label" htmlFor="auth-pass">Senha</label>
               <input
                 id="auth-pass"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 className="field-input"
                 required
                 minLength={6}
@@ -530,6 +534,7 @@ export default function App() {
             {!activeChapter ? (
               <RpgGameView
                 explorerName={explorer.name}
+                xp={explorer.xp}
                 animal={animalDef}
                 robotName={explorer.robot_name}
                 robotColor={explorer.robot_color}

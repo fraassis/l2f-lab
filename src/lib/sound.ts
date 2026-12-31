@@ -1,5 +1,6 @@
 let sharedCtx: AudioContext | null = null;
 let musicTimer: number | null = null;
+let lastToneAt = 0;
 
 function getCtx(): AudioContext | null {
   const AudioCtx =
@@ -23,6 +24,9 @@ export function playTone(
   volume = 0.055
 ): void {
   if (!enabled) return;
+  const nowMs = performance.now();
+  if (nowMs - lastToneAt < 55) return;
+  lastToneAt = nowMs;
   try {
     const ctx = getCtx();
     if (!ctx) return;

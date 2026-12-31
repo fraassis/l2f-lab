@@ -807,10 +807,17 @@ body {
 }
 
 .rpg-action-btn {
-  min-height: 52px;
-  min-width: 180px;
-  padding: 12px 18px;
-  font-size: 0.84rem;
+  min-height: 58px;
+  min-width: 190px;
+  padding: 14px 20px;
+  font-size: 0.88rem;
+}
+
+@media (pointer: coarse) {
+  .rpg-action-btn {
+    min-height: 74px;
+    font-size: 0.94rem;
+  }
 }
 
 .portrait-tip {
@@ -883,9 +890,17 @@ body {
 @media (max-width: 900px) {
   .adventure-layout,
   .badges-row,
-  .hud-bar,
   .stats-4,
   .world-controls {
     grid-template-columns: 1fr;
+  }
+  .hud-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 600px) and (max-width: 900px) {
+  .hud-bar {
+    grid-template-columns: repeat(4, 1fr);
   }
 }

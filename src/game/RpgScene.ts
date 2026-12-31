@@ -68,6 +68,7 @@ export interface RpgSceneConfig {
   ep3Open: boolean;
   caveGateOpen: boolean;
   collectedSubs: string[];
+  decorIds?: string[];
   reducedMotion?: boolean;
   onInteract: (ev: RpgInteractEvent) => void;
   onNearbyChange: (ev: RpgInteractEvent | null) => void;
@@ -89,6 +90,7 @@ export class RpgScene extends Phaser.Scene {
   private grid: TileId[][] = [];
   private worldGroup?: Phaser.GameObjects.Group;
   private bridgeSprites: Phaser.GameObjects.Image[] = [];
+  private decorGroup?: Phaser.GameObjects.Group;
   private gateSprite?: Phaser.GameObjects.Image;
   private caveWallSprites: Phaser.GameObjects.Image[] = [];
   private plateA?: Phaser.GameObjects.Image;
@@ -126,6 +128,35 @@ export class RpgScene extends Phaser.Scene {
 
   public setReducedMotion(val: boolean): void {
     this.cfg.reducedMotion = val;
+  }
+
+  public setDecorIds(ids: string[]): void {
+    this.cfg.decorIds = ids;
+    if (this.scene?.isActive() && this.zone === 'oficina') {
+      this.renderWorkshopDecor();
+    }
+  }
+
+  private renderWorkshopDecor(): void {
+    this.decorGroup?.clear(true, true);
+    this.decorGroup = this.add.group();
+    if (this.zone !== 'oficina') return;
+    const decors = this.cfg.decorIds || [];
+    if (decors.includes('rug')) {
+      this.decorGroup.add(this.add.image(5 * TILE_SIZE + HALF, 6 * TILE_SIZE + HALF, 'hd_decor_rug').setDepth(2));
+    }
+    if (decors.includes('petbed')) {
+      this.decorGroup.add(this.add.image(6 * TILE_SIZE + HALF, 6 * TILE_SIZE + HALF, 'hd_decor_petbed').setDepth(3));
+    }
+    if (decors.includes('lamp')) {
+      this.decorGroup.add(this.add.image(7 * TILE_SIZE + HALF, 6 * TILE_SIZE + HALF, 'hd_decor_lamp').setDepth(6 * TILE_SIZE + HALF));
+      this.decorGroup.add(
+        this.add.image(7 * TILE_SIZE + HALF, 6 * TILE_SIZE + HALF, 'hd_glow_warm').setBlendMode(Phaser.BlendModes.ADD).setDepth(1)
+      );
+    }
+    if (decors.includes('trophy')) {
+      this.decorGroup.add(this.add.image(5 * TILE_SIZE + HALF + 18, 4 * TILE_SIZE + HALF - 12, 'hd_decor_trophy').setDepth(4 * TILE_SIZE + HALF + 2));
+    }
   }
 
   public switchZone(nextZone: WorldZone): void {
@@ -437,6 +468,7 @@ export class RpgScene extends Phaser.Scene {
 
     if (this.zone === 'oficina') {
       if (this.cfg.bridgeOpen) this.spawnBridgeSprites();
+      this.renderWorkshopDecor();
 
       addObj(this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 4, 'hd_workbench').setDepth(4 * TILE_SIZE + HALF));
       addObj(
@@ -546,6 +578,13 @@ export class RpgScene extends Phaser.Scene {
       if (d.id === 'save_point' || d.id.startsWith('sub_') || d.id.startsWith('portal_')) {
         this.tweens.add({ targets: sp, y: oy - 4, alpha: 0.76, duration: 750, yoyo: true, repeat: -1 });
       }
+      if (
+        this.renderer.type === Phaser.WEBGL &&
+        !this.cfg.reducedMotion &&
+        (d.id === 'chest_energy' || d.id === 'save_point' || d.id.startsWith('portal_') || d.id.startsWith('sub_'))
+      ) {
+        sp.postFX?.addGlow(0x38bdf8, 1.8, 0, false, 0.1, 6);
+      }
       if (d.id.startsWith('sub_') && this.cfg.collectedSubs.includes(d.id)) {
         sp.setVisible(false);
       }
@@ -610,6 +649,10 @@ export class RpgScene extends Phaser.Scene {
     this.cameras.main.setZoom(1.0);
     this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+    if (this.renderer.type === Phaser.WEBGL && !this.cfg.reducedMotion) {
+      this.cameras.main.postFX?.clear();
+      this.cameras.main.postFX?.addVignette(0.5, 0.5, 0.94, 0.22);
+    }
   }
 
   private canWalkTo(nx: number, ny: number): boolean {

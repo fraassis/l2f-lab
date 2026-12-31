@@ -19,9 +19,11 @@ import { AvatarConfig } from '../types';
 import { PrologueModal } from './PrologueModal';
 import { RpgDialogBox } from './RpgDialogBox';
 import { VirtualJoystick } from './VirtualJoystick';
+import { WorkshopDecorModal } from './WorkshopDecorModal';
 
 interface RpgGameViewProps {
   explorerName: string;
+  xp: number;
   animal: AnimalDef;
   robotName: string;
   robotColor: string;
@@ -44,6 +46,7 @@ interface DialogState {
 
 export const RpgGameView: React.FC<RpgGameViewProps> = ({
   explorerName,
+  xp,
   animal,
   robotName,
   robotColor,
@@ -66,6 +69,15 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   const [showPrologue, setShowPrologue] = useState<boolean>(
     () => completedKeys.length === 0 && collectedSubs.length === 0
   );
+  const [showDecor, setShowDecor] = useState(false);
+  const [decorIds, setDecorIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`l2f_decor_${explorerName}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [showTouchPad, setShowTouchPad] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   );
@@ -87,6 +99,15 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
   useEffect(() => {
     sceneRef.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
+
+  useEffect(() => {
+    sceneRef.current?.setDecorIds(decorIds);
+    try {
+      localStorage.setItem(`l2f_decor_${explorerName}`, JSON.stringify(decorIds));
+    } catch {
+      // noop
+    }
+  }, [decorIds, explorerName]);
 
   useEffect(() => {
     if (musicOn) startAmbientMusic();
@@ -203,6 +224,7 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
       ep3Open,
       caveGateOpen,
       collectedSubs,
+      decorIds,
       reducedMotion,
       onNearbyChange: (ev) => setNearby(ev),
       onInteract: (ev) => handleInteract(ev),
@@ -443,6 +465,8 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           {supabase && (
             <>
               <input
+                id="coop-room-code"
+                name="coopRoomCode"
                 type="text"
                 className="coop-room-input"
                 value={roomCode}
@@ -497,6 +521,14 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           >
             {sessionSecs >= 1200 ? `💧 ${formatSessionTimer(sessionSecs)} · Pausa` : `⏱️ ${formatSessionTimer(sessionSecs)}`}
           </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowDecor(true)}
+            title="Decorar sua Oficina com estrelas conquistadas"
+          >
+            🛋️ Decorar
+          </button>
           <button
             type="button"
             className="btn btn-secondary"
@@ -561,6 +593,18 @@ export const RpgGameView: React.FC<RpgGameViewProps> = ({
           {nearby ? `[A] ${nearby.label}` : 'Aproxime-se de um NPC, Baú ou Painel'}
         </button>
       </div>
+
+      {showDecor && (
+        <WorkshopDecorModal
+          xp={xp}
+          unlockedIds={decorIds}
+          soundOn={soundOn}
+          onToggleDecor={(id) =>
+            setDecorIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+          }
+          onClose={() => setShowDecor(false)}
+        />
+      )}
 
       {showPrologue && (
         <PrologueModal

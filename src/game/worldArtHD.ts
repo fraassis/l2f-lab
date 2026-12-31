@@ -843,4 +843,50 @@ export function registerWorldArtHD(
       ctx.fill();
     });
   });
+
+  // 26. Decoracoes da Oficina Viva (Tapete, Caminha do Robo, Luminaria, Trofeu)
+  makeCanvas(scene, 'hd_decor_rug', 96, 64, (ctx) => {
+    ctx.fillStyle = '#1d4ed8';
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 88, 56, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(48, 32, 10, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_decor_petbed', S, S, (ctx) => {
+    ctx.fillStyle = '#7c2d12';
+    ctx.beginPath();
+    ctx.ellipse(24, 30, 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(24, 29, 13, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_decor_lamp', S, S, (ctx) => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(21, 20, 6, 22);
+    ctx.fillRect(15, 40, 18, 4);
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(24, 15, 10, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeCanvas(scene, 'hd_decor_trophy', S, S, (ctx) => {
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(16, 36, 16, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.roundRect(14, 12, 20, 18, 4);
+    ctx.fill();
+    ctx.fillRect(21, 28, 6, 8);
+  });
 }
