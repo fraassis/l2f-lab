@@ -698,4 +698,49 @@ export function registerWorldArtHD(
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(17, 7, 5, 4);
   });
+
+  // 24. Halos de Luz, Sombra de Nuvens e Pas Animadas do Moinho
+  [
+    { key: 'hd_glow_cyan', inner: 'rgba(56, 189, 248, 0.34)', outer: 'rgba(56, 189, 248, 0)' },
+    { key: 'hd_glow_warm', inner: 'rgba(250, 204, 21, 0.28)', outer: 'rgba(250, 204, 21, 0)' },
+  ].forEach(({ key, inner, outer }) => {
+    makeCanvas(scene, key, 140, 140, (ctx) => {
+      const g = ctx.createRadialGradient(70, 70, 6, 70, 70, 68);
+      g.addColorStop(0, inner);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 140, 140);
+    });
+  });
+
+  makeCanvas(scene, 'hd_cloud_shadow', 260, 120, (ctx) => {
+    const g = ctx.createRadialGradient(130, 60, 18, 130, 60, 120);
+    g.addColorStop(0, 'rgba(6, 16, 24, 0.16)');
+    g.addColorStop(1, 'rgba(6, 16, 24, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 260, 120);
+  });
+
+  makeCanvas(scene, 'hd_windmill_blades', 76, 76, (ctx) => {
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(38, 6);
+    ctx.lineTo(38, 70);
+    ctx.moveTo(6, 38);
+    ctx.lineTo(70, 38);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+    ctx.fillRect(40, 10, 10, 22);
+    ctx.fillRect(26, 44, 10, 22);
+    ctx.fillRect(10, 26, 22, 10);
+    ctx.fillRect(44, 40, 22, 10);
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(38, 38, 6, 0, Math.PI * 2);
+    ctx.fill();
+  });
 }

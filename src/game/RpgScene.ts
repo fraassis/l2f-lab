@@ -130,7 +130,7 @@ export class RpgScene extends Phaser.Scene {
     const y = obj ? obj.row * TILE_SIZE + HALF : this.player.y;
     playPickupBurst(this, x, y, label, Boolean(this.cfg.reducedMotion));
     playCameraBump(this, 0.0035, 170, Boolean(this.cfg.reducedMotion));
-    playSquashPop(this, this.player, Boolean(this.cfg.reducedMotion), 1.12);
+    playSquashPop(this, this.player, Boolean(this.cfg.reducedMotion), 0.48);
   }
 
   public triggerInteract(): void {
@@ -205,13 +205,13 @@ export class RpgScene extends Phaser.Scene {
     const avKey = JSON.stringify(data.avatar || this.cfg.avatar);
     if (avKey !== this.remoteAvatarKey) {
       this.remoteAvatarKey = avKey;
-      registerCharacterTextures(this, data.avatar || this.cfg.avatar, 'pixel_hd', 'peer');
+      registerCharacterTextures(this, data.avatar || this.cfg.avatar, undefined, 'peer');
       this.ensureWalkAnims('peer');
     }
 
     if (!this.remoteSprite) {
       this.remoteShadow = this.add.image(data.x, data.y + 18, 'hd_shadow').setDepth(data.y - 1);
-      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(1.12).setDepth(data.y);
+      this.remoteSprite = this.add.sprite(data.x, data.y, 'peer_down_0').setScale(0.48).setDepth(data.y);
       this.remoteLabel = this.add
         .text(data.x, data.y - 34, data.name, {
           fontFamily: '"IBM Plex Mono", monospace',
@@ -291,7 +291,7 @@ export class RpgScene extends Phaser.Scene {
 
   create(): void {
     registerWorldArtHD(this, this.cfg.robotColor, this.cfg.animalType);
-    registerCharacterTextures(this, this.cfg.avatar, 'pixel_hd');
+    registerCharacterTextures(this, this.cfg.avatar);
     this.ensureAnimations();
 
     this.buildCurrentZone({ col: 5, row: 7 });
@@ -338,8 +338,22 @@ export class RpgScene extends Phaser.Scene {
         if (tid === 2 || tid === 6) {
           const water = addObj(this.add.sprite(x, y, 'hd_water_0').setDepth(0));
           water.play('hd_water_anim');
+          // Borda suave de areia/pedra onde a agua encontra grama
+          if (c > 0 && this.grid[r][c - 1] === 0) {
+            addObj(this.add.rectangle(x - HALF + 3, y, 6, TILE_SIZE, 0x94a3b8, 0.45).setDepth(1));
+          }
+          if (c < MAP_COLS - 1 && this.grid[r][c + 1] === 0) {
+            addObj(this.add.rectangle(x + HALF - 3, y, 6, TILE_SIZE, 0x94a3b8, 0.45).setDepth(1));
+          }
         } else if (tid === 1) {
           addObj(this.add.image(x, y, 'hd_path').setDepth(0));
+          // Suaviza o encontro da trilha com a grama
+          if (r > 0 && this.grid[r - 1][c] === 0) {
+            addObj(this.add.rectangle(x, y - HALF + 3, TILE_SIZE, 6, 0x1e4d38, 0.35).setDepth(1));
+          }
+          if (r < MAP_ROWS - 1 && this.grid[r + 1][c] === 0) {
+            addObj(this.add.rectangle(x, y + HALF - 3, TILE_SIZE, 6, 0x19402e, 0.35).setDepth(1));
+          }
         } else if (tid === 4) {
           if (this.zone === 'oficina' && r === 9 && c === 5) {
             addObj(this.add.image(x, y, 'hd_path').setDepth(0));
@@ -378,6 +392,16 @@ export class RpgScene extends Phaser.Scene {
       if (this.cfg.bridgeOpen) this.spawnBridgeSprites();
 
       addObj(this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 4, 'hd_workbench').setDepth(4 * TILE_SIZE + HALF));
+      addObj(
+        this.add.image(5 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_glow_cyan')
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1)
+      );
+      addObj(
+        this.add.image(27 * TILE_SIZE + HALF, 12 * TILE_SIZE + HALF, 'hd_glow_cyan')
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1)
+      );
       const scrapCoords: [number, number][] = [
         [3, 4], [7, 8], [4, 8], [7, 4],
       ];
@@ -403,7 +427,21 @@ export class RpgScene extends Phaser.Scene {
       addObj(this.add.image(12 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
       addObj(this.add.image(18 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF, 'hd_house').setDepth(4 * TILE_SIZE + HALF));
       addObj(this.add.image(15 * TILE_SIZE + HALF, 10 * TILE_SIZE + HALF, 'hd_fountain').setDepth(10 * TILE_SIZE + HALF));
+      addObj(
+        this.add.image(15 * TILE_SIZE + HALF, 10 * TILE_SIZE + HALF, 'hd_glow_cyan')
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1)
+      );
       addObj(this.add.image(24 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 10, 'hd_windmill').setDepth(4 * TILE_SIZE + HALF));
+      const blades = addObj(
+        this.add.image(24 * TILE_SIZE + HALF, 4 * TILE_SIZE + HALF - 16, 'hd_windmill_blades').setDepth(4 * TILE_SIZE + HALF + 5)
+      );
+      this.tweens.add({
+        targets: blades,
+        angle: 360,
+        duration: 4200,
+        repeat: -1,
+      });
 
       defs = [
         { id: 'portal_to_oficina', label: 'Voltar para a Oficina (Ep. 1)', col: 2, row: 11, tex: 'hd_portal_open' },
@@ -469,8 +507,17 @@ export class RpgScene extends Phaser.Scene {
       });
     }
 
+    // Sombra de nuvem passando suavemente pelo mapa
+    const cloud = addObj(this.add.image(-160, 260, 'hd_cloud_shadow').setDepth(1850));
+    this.tweens.add({
+      targets: cloud,
+      x: MAP_COLS * TILE_SIZE + 180,
+      duration: 24000,
+      repeat: -1,
+    });
+
     this.playerShadow = addObj(this.add.image(startX, startY + 18, 'hd_shadow').setDepth(startY - 1));
-    this.player = addObj(this.add.sprite(startX, startY, 'hero_down_0').setScale(1.12).setDepth(startY));
+    this.player = addObj(this.add.sprite(startX, startY, 'hero_down_0').setScale(0.48).setDepth(startY));
     this.trail = [{ x: this.player.x, y: this.player.y }];
 
     this.sparkEmitter = addObj(

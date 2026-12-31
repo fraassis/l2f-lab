@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ANIMALS, ROBOT_COLORS } from '../data/story';
-import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawAvatarFrameHD } from '../game/avatarPainter';
+import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, drawIllustratedAvatarFrame } from '../game/avatarPainter';
 import { AnimalType, AvatarConfig, HairStyle, HatStyle } from '../types';
 
 interface AvatarCreatorProps {
@@ -56,8 +56,8 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.imageSmoothingEnabled = false;
-      drawAvatarFrameHD(ctx, avatar, seq[idx % seq.length], 8, 'down');
+      ctx.imageSmoothingEnabled = true;
+      drawIllustratedAvatarFrame(ctx, avatar, seq[idx % seq.length], 192, 'down');
     };
     render();
     const timer = window.setInterval(() => {
